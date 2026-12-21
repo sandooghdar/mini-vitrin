@@ -1,6 +1,16 @@
 # انتشار — ویترین مینی
 
-## GitHub Pages
+## استقرار فعلی: آریانت (فعال)
+
+مخزن به پروژهٔ آریانت وصل است؛ هر push به main خودش استقرار می‌کند و
+مایگریشن‌های `arianet/migrations` اعمال می‌شوند.
+
+- آدرس زنده: https://mini-vitrin.site.arianet.app
+- پنل استقرارها: https://panel.ariaservice.net/baas/projects/221483111471/git
+- کش HTML تا ۱۰ دقیقه؛ برای دیدن فوری، پارامتر کش‌باست (`?v=N`) — نسخهٔ
+  `config.js` و `app.js` در انتهای index.html کنترل می‌شود.
+
+## GitHub Pages (جایگزین، فعلاً لازم نیست)
 
 1. در گیت‌هاب: Settings ← Pages ← Source: «Deploy from a branch»
 2. Branch: `main` / پوشهٔ `/ (root)` ← Save
