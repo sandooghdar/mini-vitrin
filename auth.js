@@ -38,7 +38,23 @@
   async function loginWithInitData(initData) {
     const r = await call('eitaa_initdata_login', { init_data: String(initData || '') });
     setSession({ token: r.token, user: r.user });
+    requestWriteAccess();
     return r.user;
+  }
+
+  // تیک اجازهٔ ارسال پیام: پاپ‌آپ بومی ایتا (JsSDK)؛ فقط داخل برنامک کار می‌کند
+  // و فقط یک بار پرسیده می‌شود؛ بعد از رضایت کاربر دیگر تکرار نمی‌شود
+  function requestWriteAccess() {
+    try {
+      const W = window.Eitaa && window.Eitaa.WebApp;
+      if (!W || typeof W.requestWriteAccess !== 'function') return;
+      let granted = null;
+      try { granted = localStorage.getItem('vmini_msg_access'); } catch (e) {}
+      if (granted === '1') return;
+      W.requestWriteAccess(function (ok) {
+        try { if (ok) localStorage.setItem('vmini_msg_access', '1'); } catch (e) {}
+      });
+    } catch (e) {}
   }
 
   async function me() {
@@ -59,5 +75,5 @@
     setSession(null);
   }
 
-  window.VMiniAuth = { current, loginWithInitData, me, logout, call, eitaaInitData, inEitaa };
+  window.VMiniAuth = { current, loginWithInitData, me, logout, call, eitaaInitData, inEitaa, requestWriteAccess };
 })();
