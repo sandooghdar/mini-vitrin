@@ -34,6 +34,6 @@ jobs:
 
       - name: اجرای نبض
         env:
-          ARIANET_URL: https://yxmtq3caijh0fao8kfiu.baas.arianet.app
+          ARIANET_URL: https://yxmtq3caijh0fao8kfiu.baas.arianet.app/rest/v1
           ARIANET_ANON_KEY: eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZjg3ZmFhNjcxOTUyNGFiMSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMyMjY0MTgsImlhdCI6MTc5Nzg2NjQxOCwiaXNzIjoiaHR0cHM6Ly95eG10cTNjYWlqaDBmYW84a2ZpdS5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJ5eG10cTNjYWlqaDBmYW84a2ZpdSIsInJvbGUiOiJhbm9uIn0.6wkxMvIONQbHGA0q8PoZzbG5wYr-_hCfDoiCs3NzClNuA8fUFXESAK97sXP2Y_rLby_Q8ltFVn5qJw0xXfE4fQ
         run: python eitaa_pulse.py

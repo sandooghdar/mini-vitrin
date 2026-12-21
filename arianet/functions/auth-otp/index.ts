@@ -134,7 +134,11 @@ Deno.serve(async (req) => {
 
   const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
   const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
-  if (!REST || !KEY) return fail("no_config", "REST_BASE_URL یا Service Key تنظیم نشده است", 500);
+  if (!REST) return fail("no_config", "REST_BASE_URL تنظیم نشده است", 500);
+  if (!KEY) {
+    // پیام روشن: این خطا یعنی کلید سرویس در تنظیمات تابع فعال نیست
+    return fail("no_service_key", "کلید سرویس در تنظیمات تابع فعال نیست (پنل ← Functions ← تابع ← Settings)", 500);
+  }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return fail("bad_json", "بدنهٔ JSON نامعتبر"); }
@@ -215,6 +219,8 @@ Deno.serve(async (req) => {
     return fail("bad_action", `اکشن ناشناخته: ${String(action)}`, 400);
   } catch (e) {
     console.error("mini auth error:", e);
-    return fail("server_error", "خطای داخلی تابع", 500);
+    // پیام واقعی خطا برای تشخیص سریع (جزئیات فنی در لاگ تابع هم می‌رود)
+    const detail = e instanceof Error ? e.message.slice(0, 120) : "نامشخص";
+    return json({ ok: false, code: "server_error", message: `خطای داخلی تابع: ${detail}` }, 500);
   }
 });
