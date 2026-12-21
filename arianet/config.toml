@@ -1,4 +1,10 @@
 # ویترین مینی — تنظیمات اعلامی پروژهٔ آریانت (بدون هیچ رمزی)
 
 [auth]
-site_url = "https://yxmtq3caijh0fao8kfiu.baas.arianet.app"
+site_url = "https://mini-vitrin.site.arianet.app"
+
+[functions.auth-otp]
+verify_jwt = false
+
+[functions.admin]
+verify_jwt = true

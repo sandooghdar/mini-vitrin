@@ -1,0 +1,63 @@
+// ویترین مینی — لایهٔ احراز هویت (ورود با ایتا، بدون شماره و بدون پیامک)
+(function () {
+  'use strict';
+  const CFG = window.MINI_CONFIG;
+  const LS_KEY = 'vmini_session';
+
+  function current() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      return (s && s.token && s.user && s.user.id) ? s : null;
+    } catch (e) { return null; }
+  }
+
+  function setSession(s) {
+    if (s) localStorage.setItem(LS_KEY, JSON.stringify(s));
+    else localStorage.removeItem(LS_KEY);
+  }
+
+  async function call(action, payload) {
+    const res = await fetch(CFG.AUTH_FUNCTION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CFG.ANON_KEY },
+      body: JSON.stringify(Object.assign({ action }, payload || {})),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = new Error(data.message || ('خطا ' + res.status)); err.code = data.code; throw err; }
+    return data;
+  }
+
+  // initData از پل برنامک ایتا: window.Eitaa.WebApp.initData
+  function eitaaInitData() {
+    try { return (window.Eitaa && window.Eitaa.WebApp && window.Eitaa.WebApp.initData) || ''; } catch (e) { return ''; }
+  }
+  function inEitaa() { return !!eitaaInitData(); }
+
+  async function loginWithInitData(initData) {
+    const r = await call('eitaa_initdata_login', { init_data: String(initData || '') });
+    setSession({ token: r.token, user: r.user });
+    return r.user;
+  }
+
+  async function me() {
+    const s = current();
+    if (!s) return null;
+    try {
+      const r = await call('me', { token: s.token });
+      return r.user;
+    } catch (e) {
+      if (e.code === 'bad_session') setSession(null);
+      return null;
+    }
+  }
+
+  async function logout() {
+    const s = current();
+    if (s) { try { await call('logout', { token: s.token }); } catch (e) {} }
+    setSession(null);
+  }
+
+  window.VMiniAuth = { current, loginWithInitData, me, logout, call, eitaaInitData, inEitaa };
+})();

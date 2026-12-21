@@ -211,21 +211,94 @@
       }
     }
     if (v === 'cats') { renderCatChips(); renderCats(); }
-    if (v === 'needs') renderNeeds();
+    if (v === 'needs') { renderNeedForm(); renderNeeds(); }
     if (v === 'account') renderAccount();
   }
 
-  // ── حساب (فاز ۲: ورود با initData برنامک ایتا) ──
+  // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده ──
   function renderAccount() {
-    $('#view-account').innerHTML = `
+    const box = $('#view-account');
+    const s = window.VMiniAuth.current();
+    if (s) {
+      box.innerHTML = `
+        <div class="card center-card">
+          <div class="big-icon">✅</div>
+          <h2>${esc(s.user.display_name || 'کاربر ایتا')}</h2>
+          <p class="muted">وارد شدی با هویت ایتا (شناسهٔ ${faDigits(s.user.eitaa_user_id || s.user.id)})</p>
+          <button class="btn-primary" id="logoutBtn">خروج</button>
+        </div>`;
+      $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
+      return;
+    }
+    if (window.VMiniAuth.inEitaa()) {
+      box.innerHTML = `
+        <div class="card center-card">
+          <div class="big-icon">👤</div>
+          <h2>حساب کاربری</h2>
+          <p class="muted">ورود بدون شماره و بدون پیامک، مستقیم با هویت ایتا.</p>
+          <button class="btn-primary" id="loginBtn">ورود با ایتا</button>
+        </div>`;
+      $('#loginBtn').onclick = async () => {
+        try {
+          await window.VMiniAuth.loginWithInitData(window.VMiniAuth.eitaaInitData());
+          renderAccount(); toast('خوش آمدی!');
+        } catch (e) { toast(e.message || 'ورود ناموفق بود'); }
+      };
+      return;
+    }
+    box.innerHTML = `
       <div class="card center-card">
         <div class="big-icon">👤</div>
         <h2>حساب کاربری</h2>
-        <p class="muted">ورود بدون شماره و بدون پیامک، مستقیم با هویت ایتا —
-        به‌محض استقرار تابع احراز هویت فعال می‌شود.</p>
-        <button class="btn-primary" id="loginSoonBtn">ورود با ایتا</button>
+        <p class="muted">ورود با ایتا فقط داخل برنامک ایتا کار می‌کند؛
+        این صفحه را از برنامک باز کن.</p>
       </div>`;
-    $('#loginSoonBtn').onclick = () => toast('ورود با ایتا در مرحلهٔ بعد وصل می‌شود');
+  }
+
+  // ── فرم ثبت نیاز (فقط برای واردشده‌ها) ──
+  function renderNeedForm() {
+    const box = $('#needFormBox');
+    const s = window.VMiniAuth.current();
+    if (!s) {
+      box.innerHTML = '<div class="empty">برای ثبت نیاز، از تب «حساب» با ایتا وارد شو</div>';
+      return;
+    }
+    if (box.dataset.built) return;
+    box.dataset.built = '1';
+    box.innerHTML = `
+      <form class="form-card" id="needForm">
+        <label for="needTitle">چه چیزی می‌خواهی؟</label>
+        <input id="needTitle" required maxlength="120" placeholder="مثلاً: دنبال یک برق‌کار خوب هستم">
+        <label for="needCat">دسته</label>
+        <select id="needCat"></select>
+        <label for="needLoc">محله (اختیاری)</label>
+        <input id="needLoc" maxlength="60" placeholder="مثلاً: محلهٔ مرکزی">
+        <label for="needDesc">توضیح (اختیاری)</label>
+        <textarea id="needDesc" maxlength="500"></textarea>
+        <button class="btn-primary" type="submit">ثبت نیاز</button>
+      </form>`;
+    $('#needCat').innerHTML = Object.entries(CFG.CATEGORIES)
+      .map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
+    $('#needForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#needForm button[type=submit]');
+      btn.disabled = true;
+      try {
+        await window.VMiniAuth.call('need_create', {
+          token: s.token,
+          title: $('#needTitle').value,
+          description: $('#needDesc').value,
+          category: $('#needCat').value,
+          location: $('#needLoc').value,
+        });
+        $('#needForm').reset();
+        state.needs = null;
+        toast('نیاز ثبت شد');
+        renderNeeds();
+      } catch (err) {
+        toast(err.message || 'ثبت نیاز ناموفق بود');
+      } finally { btn.disabled = false; }
+    });
   }
 
   // ── ثبت کانال: درج در channel_submissions (در انتظار بررسی مدیر) ──
