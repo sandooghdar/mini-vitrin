@@ -40,7 +40,12 @@ function fail(code: string, message: string, status = 400): Response {
 }
 
 function restHeaders(KEY: string): Record<string, string> {
-  return { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
+  return {
+    apikey: KEY,
+    Authorization: `Bearer ${KEY}`,
+    "Content-Type": "application/json",
+    Prefer: "return=representation",
+  };
 }
 async function restSelect(REST: string, KEY: string, table: string, query: string): Promise<unknown[]> {
   const res = await fetch(`${REST}/${table}?${query}`, { headers: restHeaders(KEY) });
@@ -50,7 +55,9 @@ async function restSelect(REST: string, KEY: string, table: string, query: strin
 async function restInsert(REST: string, KEY: string, table: string, row: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(`${REST}/${table}`, { method: "POST", headers: restHeaders(KEY), body: JSON.stringify(row) });
   if (!res.ok) throw new Error(`rest insert ${table}: ${res.status} ${await res.text()}`);
-  const arr = await res.json();
+  const text = await res.text();
+  if (!text.trim()) return {}; // درج انجام شد ولی برگشتی خالی بود
+  const arr = JSON.parse(text);
   return Array.isArray(arr) ? arr[0] : arr;
 }
 async function restPatch(REST: string, KEY: string, table: string, query: string, patch: unknown): Promise<void> {

@@ -9,6 +9,7 @@ fallback از HTML صفحهٔ وب کانال."""
 import os
 import re
 import socket
+import time
 
 import requests
 from eitaa import Eitaa
@@ -94,7 +95,8 @@ def members_from_html(html):
     """تعداد اعضا از HTML صفحهٔ وب ایتا (fallback وقتی get_info خطا داد)."""
     m = (
         re.search(r'etme_channel_info_members[^>]*>\s*<span[^>]*>([^<]+)<', html)
-        or re.search(r'([\d۰-۹٠-٩.,KkMm]+\s*(?:هزار|میلیون|[KkMm])?)\s*(?:عضو|member)', html)
+        or re.search(r'etme_channel_info_members[^>]*>\s*([^\s<]+)', html)
+        or re.search(r'([\d۰-۹٠-٩.,]+\s*(?:هزار|میلیون)?)\s*(?:عضو|member)', html)
     )
     return to_int(m.group(1)) if m else None
 
@@ -113,12 +115,18 @@ def main():
         member_count = to_int(ch.get("member_count")) or 0
         new_count = None
 
-        try:
-            info = Eitaa.get_info(username)
-            if isinstance(info, dict):
-                new_count = to_int(info.get("users"))
-        except Exception as e:
-            print(f"   ⚠ خطا در get_info برای @{username}: {e}", flush=True)
+        # get_info با یک تلاش دوباره: خطای شبکهٔ گذرا نبض را خالی نگذارد
+        for attempt in (1, 2):
+            try:
+                info = Eitaa.get_info(username)
+                if isinstance(info, dict):
+                    new_count = to_int(info.get("users"))
+                if new_count is not None:
+                    break
+            except Exception as e:
+                print(f"   ⚠ خطا در get_info برای @{username} (تلاش {attempt}): {e}", flush=True)
+            if attempt == 1:
+                time.sleep(3)
 
         if new_count is None:
             try:

@@ -27,18 +27,31 @@ function fail(code: string, message: string, status = 400): Response {
 }
 
 // ── REST helpers (همان الگوی پروژهٔ اصلی) ──
+// نکتهٔ مهم: Prefer: return=representation لازم است وگرنه PostgREST به درج
+// پاسخ خالی می‌دهد و JSON.parse می‌شکند (خطای «Unexpected end of JSON input»).
 function restHeaders(KEY: string): Record<string, string> {
-  return { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
+  return {
+    apikey: KEY,
+    Authorization: `Bearer ${KEY}`,
+    "Content-Type": "application/json",
+    Prefer: "return=representation",
+  };
 }
 async function restSelect(REST: string, KEY: string, table: string, query: string): Promise<unknown[]> {
   const res = await fetch(`${REST}/${table}?${query}`, { headers: restHeaders(KEY) });
   if (!res.ok) throw new Error(`rest select ${table}: ${res.status} ${await res.text()}`);
   return res.json();
 }
-async function restInsert(REST: string, KEY: string, table: string, row: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(`${REST}/${table}`, { method: "POST", headers: restHeaders(KEY), body: JSON.stringify(row) });
+async function restInsert(REST: string, KEY: string, table: string, row: unknown, prefer = "return=representation"): Promise<Record<string, unknown>> {
+  const res = await fetch(`${REST}/${table}`, {
+    method: "POST",
+    headers: { ...restHeaders(KEY), Prefer: prefer },
+    body: JSON.stringify(row),
+  });
   if (!res.ok) throw new Error(`rest insert ${table}: ${res.status} ${await res.text()}`);
-  const arr = await res.json();
+  const text = await res.text();
+  if (!text.trim()) return {}; // درج انجام شد ولی برگشتی خالی بود
+  const arr = JSON.parse(text);
   return Array.isArray(arr) ? arr[0] : arr;
 }
 async function restDelete(REST: string, KEY: string, table: string, query: string): Promise<void> {
@@ -175,7 +188,18 @@ Deno.serve(async (req) => {
           user.display_name = name;
         }
       } else {
-        user = await restInsert(REST, KEY, "app_users", { eitaa_user_id: eitaaId, display_name: name });
+        // upsert روی eitaa_user_id یکتا: ورودهای همزمانِ پشت‌سرهم خطای یکتایی نمی‌دهند
+        user = await restInsert(
+          REST, KEY, "app_users",
+          { eitaa_user_id: eitaaId, display_name: name },
+          "return=representation,resolution=merge-duplicates",
+        );
+      }
+      if (!user || !user.id) {
+        // اگر برگشتی خالی بود، ردیف را می‌خوانیم
+        const again = await restSelect(REST, KEY, "app_users", `eitaa_user_id=eq.${eitaaId}&limit=1`);
+        if (!again.length) throw new Error("کاربر پس از درج پیدا نشد");
+        user = again[0] as Record<string, unknown>;
       }
 
       const token = newToken();
