@@ -121,6 +121,10 @@ def main():
                 info = Eitaa.get_info(username)
                 if isinstance(info, dict):
                     new_count = to_int(info.get("users"))
+                    if new_count is None:
+                        print(f"   ℹ get_info @{username} بدون «users»: {str(info)[:200]}", flush=True)
+                else:
+                    print(f"   ℹ get_info @{username} خروجی غیرمنتظره: {str(info)[:200]}", flush=True)
                 if new_count is not None:
                     break
             except Exception as e:
@@ -132,6 +136,13 @@ def main():
             try:
                 html = fetch_page_html(username)
                 new_count = members_from_html(html)
+                if new_count is None:
+                    # قطعهٔ خام HTML برای ریشه‌یابی: الگوی اعضا در صفحه پیدا نشد
+                    i = html.find("member")
+                    j = html.find("عضو")
+                    k = min([x for x in (i, j) if x >= 0], default=-1)
+                    snippet = html[k:k + 240] if k >= 0 else f"طول HTML: {len(html)}؛ بدون کلمهٔ member/عضو"
+                    print(f"   ℹ الگوی اعضا در HTML @{username} پیدا نشد → {snippet}", flush=True)
             except Exception as e:
                 print(f"   ⚠ خطا در HTML وب برای @{username}: {e}", flush=True)
 

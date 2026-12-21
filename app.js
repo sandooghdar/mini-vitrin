@@ -356,6 +356,15 @@
       if (currentView() === 'home') { navigate('cats'); return; }
       renderCatChips(); renderCats();
     }
+    // باز کردن کانال داخل خود ایتا (نه وب‌سایت ایتا) وقتی برنامک داخل ایتا اجرا شده
+    const card = e.target.closest('a.ch-card[href]');
+    if (card) {
+      const W = window.Eitaa && window.Eitaa.WebApp;
+      if (W && typeof W.openEitaaLink === 'function') {
+        e.preventDefault();
+        try { W.openEitaaLink(card.href); } catch (err) { window.open(card.href, '_blank', 'noopener'); }
+      }
+    }
   });
 
   $('#searchInput').addEventListener('input', (e) => {
