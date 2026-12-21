@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ویترین مینی</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<style>
+  :root {
+    --primary: #0F766E; --primary-dark: #115E59; --primary-soft: #0F766E1a;
+    --ink: #1F2937; --muted: #6B7280; --bg: #F4F6F7; --card: #FFFFFF;
+    --line: #E5E7EB; --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Vazirmatn, sans-serif; background: var(--bg); color: var(--ink);
+    padding-bottom: 92px; /* جا برای نوار ناوبری */
+  }
+  .app { max-width: 480px; margin: 0 auto; }
+
+  /* ── هدر ── */
+  .header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff; padding: 18px 16px 22px; border-radius: 0 0 22px 22px;
+  }
+  .header h1 { font-size: 20px; font-weight: 800; }
+  .header p { font-size: 12px; opacity: .85; margin-top: 4px; }
+  .search {
+    margin: 14px 16px 0; display: flex; align-items: center; gap: 8px;
+    background: #fff; border-radius: 12px; padding: 10px 14px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.06);
+  }
+  .search input {
+    border: 0; outline: 0; flex: 1; font: inherit; font-size: 14px; background: none;
+  }
+
+  /* ── کارت‌های اسلایدی ── */
+  .slides {
+    display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+    padding: 14px 16px 4px; scrollbar-width: none;
+  }
+  .slides::-webkit-scrollbar { display: none; }
+  .slide {
+    min-width: 82%; scroll-snap-align: start; color: #fff; border-radius: var(--radius);
+    padding: 16px; min-height: 110px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .slide-title { font-size: 15px; font-weight: 700; }
+  .slide-text { font-size: 12px; opacity: .9; margin-top: 6px; line-height: 1.8; }
+
+  /* ── بخش‌ها ── */
+  .section { margin: 18px 16px 0; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .section-head h2 { font-size: 15px; font-weight: 800; }
+  .section-head a { font-size: 12px; color: var(--primary); text-decoration: none; }
+
+  .cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+  .cat-chips::-webkit-scrollbar { display: none; }
+  .cat-chip {
+    border: 1px solid var(--line); background: #fff; border-radius: 20px;
+    padding: 7px 13px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
+  }
+  .cat-chip.active { border-color: transparent; font-weight: 700; }
+
+  /* ── کارت کانال ── */
+  .ch-card {
+    display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 12px; margin-bottom: 10px; text-decoration: none; color: inherit;
+  }
+  .ch-avatar {
+    width: 46px; height: 46px; border-radius: 12px; color: #fff; font-size: 19px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .ch-body { flex: 1; min-width: 0; }
+  .ch-name { font-size: 14px; font-weight: 700; }
+  .ch-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.7; }
+  .ch-meta { display: flex; gap: 10px; align-items: center; margin-top: 7px; }
+  .chip { font-size: 11px; padding: 2px 9px; border-radius: 12px; font-weight: 600; }
+  .muted { font-size: 11px; color: var(--muted); }
+
+  /* ── کسب‌وکار ── */
+  .biz-card {
+    display: flex; gap: 12px; align-items: center; background: var(--card);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px;
+  }
+  .biz-icon { font-size: 24px; }
+  .biz-name { font-size: 14px; font-weight: 700; }
+  .biz-text { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ── نیاز ── */
+  .need-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 13px; margin-bottom: 10px;
+  }
+  .need-title { font-size: 14px; font-weight: 700; }
+  .need-desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.7; }
+  .need-meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+
+  .loading, .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0; }
+
+  /* ── فرم ثبت ── */
+  .form-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .form-card label { display: block; font-size: 12px; font-weight: 700; margin: 12px 0 6px; }
+  .form-card label:first-child { margin-top: 0; }
+  .form-card input, .form-card select, .form-card textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    font: inherit; font-size: 13px; outline: none; background: #FAFAFA;
+  }
+  .form-card input:focus, .form-card textarea:focus { border-color: var(--primary); background: #fff; }
+  .form-card textarea { resize: vertical; min-height: 70px; }
+  .btn-primary {
+    width: 100%; margin-top: 14px; background: var(--primary); color: #fff; border: 0;
+    border-radius: 12px; padding: 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn-primary:active { background: var(--primary-dark); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .center-card { text-align: center; margin: 30px 16px; }
+  .big-icon { font-size: 40px; }
+  .center-card h2 { font-size: 16px; margin: 10px 0 6px; }
+  .center-card p { font-size: 13px; line-height: 1.9; }
+
+  /* ── نوار ناوبری پایین با دکمهٔ مرکزی «ثبت کانال» ── */
+  .navbar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    max-width: 480px; margin: 0 auto; background: #fff; border-top: 1px solid var(--line);
+    display: flex; align-items: flex-end; justify-content: space-around;
+    padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font: inherit; font-size: 10.5px; color: var(--muted); background: none; border: 0; cursor: pointer;
+    padding: 4px 0; text-decoration: none;
+  }
+  .nav-item .ni { font-size: 19px; line-height: 1; }
+  .nav-item.active { color: var(--primary); font-weight: 700; }
+  .nav-center { position: relative; top: -18px; }
+  .nav-center .fab {
+    width: 54px; height: 54px; border-radius: 50%; background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
+    box-shadow: 0 4px 14px rgba(15,118,110,.4); border: 4px solid var(--bg);
+  }
+  .nav-center.active { color: var(--primary); font-weight: 700; }
+
+  /* ── توست ── */
+  #toast {
+    position: fixed; bottom: 108px; left: 50%; transform: translateX(-50%) translateY(12px);
+    background: #1F2937; color: #fff; font-size: 12.5px; padding: 9px 16px; border-radius: 20px;
+    opacity: 0; pointer-events: none; transition: .25s; z-index: 99; max-width: 88%;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="header">
+    <h1>ویترین مینی</h1>
+    <p>کانال‌ها، گروه‌ها و کسب‌وکارهای محلی — در یک جا</p>
+    <div class="search">
+      <span>🔍</span>
+      <input id="searchInput" type="search" placeholder="چی می‌خوای پیدا کنی؟" autocomplete="off">
+    </div>
+  </header>
+
+  <!-- خانه -->
+  <section id="view-home">
+    <div class="slides" id="slides"></div>
+    <div class="section">
+      <div class="section-head"><h2>دسته‌بندی‌ها</h2><a href="#cats">همهٔ کانال‌ها</a></div>
+      <div class="cat-chips chips-home"></div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>کسب‌وکارهای محلی</h2></div>
+      <div id="bizList"></div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2>بازار نیاز</h2><a href="#needs">همهٔ نیازها</a></div>
+      <div id="needPreview"></div>
+    </div>
+  </section>
+
+  <!-- دسته‌ها -->
+  <section id="view-cats" hidden>
+    <div class="section">
+      <div class="cat-chips" id="catChips"></div>
+      <div id="catList" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- ثبت کانال (دکمهٔ مرکزی) -->
+  <section id="view-register" hidden>
+    <div class="section">
+      <div class="section-head"><h2>ثبت کانال، گروه یا کسب‌وکار</h2></div>
+      <form class="form-card" id="registerForm">
+        <label for="regName">نام</label>
+        <input id="regName" required maxlength="60" placeholder="مثلاً: نانوایی سنتی برادران">
+        <label for="regType">نوع</label>
+        <select id="regType">
+          <option value="channel">کانال</option>
+          <option value="group">گروه</option>
+          <option value="business">کسب‌وکار</option>
+          <option value="product">محصول</option>
+        </select>
+        <label for="regCat">دسته‌بندی</label>
+        <select id="regCat"></select>
+        <label for="regLink">لینک ایتا</label>
+        <input id="regLink" required type="url" placeholder="https://eitaa.com/…">
+        <label for="regDesc">توضیح کوتاه</label>
+        <textarea id="regDesc" maxlength="200" placeholder="یک یا دو خط دربارهٔ آن"></textarea>
+        <button class="btn-primary" type="submit">ثبت برای بررسی</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- بازار نیاز -->
+  <section id="view-needs" hidden>
+    <div class="section">
+      <div class="section-head"><h2>بازار نیاز</h2></div>
+      <div id="needList"></div>
+    </div>
+  </section>
+
+  <!-- حساب -->
+  <section id="view-account" hidden></section>
+</div>
+
+<!-- نوار ناوبری: خانه، دسته‌ها، [ثبت کانال]، بازار نیاز، حساب -->
+<nav class="navbar">
+  <button class="nav-item" data-view="home"><span class="ni">🏠</span>خانه</button>
+  <button class="nav-item" data-view="cats"><span class="ni">🗂</span>دسته‌ها</button>
+  <button class="nav-item nav-center" data-view="register"><span class="fab">＋</span>ثبت کانال</button>
+  <button class="nav-item" data-view="needs"><span class="ni">🛒</span>بازار نیاز</button>
+  <button class="nav-item" data-view="account"><span class="ni">👤</span>حساب</button>
+</nav>
+
+<div id="toast" role="status"></div>
+
+<script src="config.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
