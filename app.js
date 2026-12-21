@@ -1,4 +1,4 @@
-// ویترین مینی — منطق مشترک (نسخهٔ ۰.۱)
+// ویترین مینی — منطق مشترک (نسخهٔ ۰.۲ — متصل به بک‌اند اختصاصی آریانت)
 // اصول: سبک، فارسی، راست‌چین، موبایل‌محور؛ خواندن‌های عمومی فقط REST مستقیم
 // (رایگان) و هیچ فراخوانی خودکارِ تکراری — مصرف سهمیهٔ Function صفر است.
 (function () {
@@ -19,8 +19,7 @@
     if (m < 60) return faDigits(m) + ' دقیقه پیش';
     const h = Math.floor(m / 60);
     if (h < 24) return faDigits(h) + ' ساعت پیش';
-    const d = Math.floor(h / 24);
-    return faDigits(d) + ' روز پیش';
+    return faDigits(Math.floor(h / 24)) + ' روز پیش';
   }
 
   function toast(msg) {
@@ -32,10 +31,9 @@
   }
 
   // ── REST مستقیم (خواندن عمومی — رایگان، بدون Function) ──
+  const HEADERS = { apikey: CFG.ANON_KEY, Authorization: 'Bearer ' + CFG.ANON_KEY };
   async function rest(query) {
-    const res = await fetch(`${CFG.API_URL}/${query}`, {
-      headers: { apikey: CFG.ANON_KEY, Authorization: 'Bearer ' + CFG.ANON_KEY },
-    });
+    const res = await fetch(`${CFG.API_URL}/${query}`, { headers: HEADERS });
     if (!res.ok) throw new Error('REST ' + res.status);
     return res.json();
   }
@@ -58,14 +56,14 @@
     });
   }
 
-  // ── داده‌ها (با کش در حافظهٔ صفحه؛ هیچ تایمر یا واکشی خودکار) ──
-  const state = { channels: null, needs: null, cat: null, q: '' };
+  // ── داده‌ها (کش در حافظهٔ صفحه؛ هیچ تایمر یا واکشی خودکار) ──
+  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '' };
 
   async function loadChannels() {
     if (state.channels) return state.channels;
     state.channels = await rest(
-      'channels?select=id,name,link,category,description,avatar_char,member_count,votes' +
-      '&status=eq.verified&order=votes.desc&limit=60'
+      'channels?select=id,name,kind,category,link,description,avatar_char,member_count,votes' +
+      '&status=eq.approved&order=votes.desc&limit=60'
     );
     return state.channels;
   }
@@ -77,11 +75,30 @@
     );
     return state.needs;
   }
+  // اسلایدها و کسب‌وکارها از دیتابیس؛ در خطا یا خالی‌بودن، پشتیبان ثابت config.js
+  async function loadSlides() {
+    if (state.slides) return state.slides;
+    try {
+      const rows = await rest('slides?select=title,text,color,kind&active=eq.true&order=sort.asc&limit=10');
+      if (rows.length) { state.slides = rows; return state.slides; }
+    } catch (e) { /* پشتیبان */ }
+    state.slides = CFG.SLIDES;
+    return state.slides;
+  }
+  async function loadBusinesses() {
+    if (state.businesses) return state.businesses;
+    try {
+      const rows = await rest('businesses?select=name,text,icon,link&status=eq.approved&order=id.asc&limit=12');
+      if (rows.length) { state.businesses = rows; return state.businesses; }
+    } catch (e) { /* پشتیبان */ }
+    state.businesses = CFG.BUSINESSES;
+    return state.businesses;
+  }
 
   // ── رندر بخش‌ها ──
   function renderSlides() {
-    $('#slides').innerHTML = CFG.SLIDES.map((s) => `
-      <div class="slide" style="background:${s.color}">
+    $('#slides').innerHTML = (state.slides || CFG.SLIDES).map((s) => `
+      <div class="slide" style="background:${esc(s.color || '#0F766E')}">
         <div class="slide-title">${esc(s.title)}</div>
         <div class="slide-text">${esc(s.text)}</div>
       </div>`).join('');
@@ -89,11 +106,12 @@
 
   function channelCard(c) {
     const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: '•' };
+    const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     return `
       <a class="ch-card" href="${esc(c.link)}" target="_blank" rel="noopener">
         <div class="ch-avatar" style="background:${cat.color}">${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}</div>
         <div class="ch-body">
-          <div class="ch-name">${esc(c.name)}</div>
+          <div class="ch-name">${esc(c.name)}${kindLabel ? ` <span class="muted">· ${kindLabel}</span>` : ''}</div>
           <div class="ch-desc">${esc((c.description || '').slice(0, 70))}</div>
           <div class="ch-meta">
             <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${cat.icon} ${cat.label}</span>
@@ -129,14 +147,13 @@
         `<button class="cat-chip ${state.cat === k ? 'active' : ''}" data-cat="${k}"
            style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${c.icon} ${c.label}</button>`
       ).join('');
-    // هر دو جایگاه چیپ‌ها (خانه و دسته‌ها) پر می‌شوند
     document.querySelectorAll('.cat-chips').forEach((el) => { el.innerHTML = html; });
   }
 
   function renderBusinesses() {
-    $('#bizList').innerHTML = CFG.BUSINESSES.map((b) => `
+    $('#bizList').innerHTML = (state.businesses || CFG.BUSINESSES).map((b) => `
       <div class="biz-card">
-        <div class="biz-icon">${b.icon}</div>
+        <div class="biz-icon">${b.icon || '🏪'}</div>
         <div><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
       </div>`).join('');
   }
@@ -180,7 +197,6 @@
       renderSlides();
       renderCatChips();
       renderBusinesses();
-      // پیش‌نمایش نیازها در خانه (اگر داده آماده است)
       const prev = $('#needPreview');
       if (state.needs) {
         prev.innerHTML = state.needs.slice(0, 3).map(needCard).join('') ||
@@ -206,10 +222,40 @@
         <div class="big-icon">👤</div>
         <h2>حساب کاربری</h2>
         <p class="muted">ورود بدون شماره و بدون پیامک، مستقیم با هویت ایتا —
-        به‌محض اتصال بک‌اند نسخهٔ مینی فعال می‌شود.</p>
+        به‌محض استقرار تابع احراز هویت فعال می‌شود.</p>
         <button class="btn-primary" id="loginSoonBtn">ورود با ایتا</button>
       </div>`;
     $('#loginSoonBtn').onclick = () => toast('ورود با ایتا در مرحلهٔ بعد وصل می‌شود');
+  }
+
+  // ── ثبت کانال: درج در channel_submissions (در انتظار بررسی مدیر) ──
+  async function submitRegistration() {
+    const name = $('#regName').value.trim();
+    const kind = $('#regType').value;
+    const category = $('#regCat').value;
+    const link = $('#regLink').value.trim();
+    const description = $('#regDesc').value.trim() || null;
+    if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
+    if (!/^https:\/\//.test(link)) { toast('لینک باید با https:// شروع شود'); return; }
+    const btn = $('#registerForm button[type=submit]');
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify([{ name, kind, category, link, description }]),
+      });
+      if (res.status === 201) {
+        $('#registerForm').reset();
+        toast('ثبت شد؛ پس از تأیید مدیر در ویترین نمایش داده می‌شود');
+      } else {
+        toast('ثبت ناموفق بود (کد ' + res.status + ')');
+      }
+    } catch (e) {
+      toast('خطای شبکه؛ دوباره تلاش کن');
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   // ── رویدادها ──
@@ -230,24 +276,17 @@
     else renderCats();
   });
 
-  // فرم ثبت کانال — فاز ۲ به بک‌اند وصل می‌شود (PROJECT_STATUS.md)
-  $('#registerForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = $('#regName').value.trim();
-    const link = $('#regLink').value.trim();
-    if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
-    if (!/^https:\/\//.test(link)) { toast('لینک باید با https:// شروع شود'); return; }
-    toast('ثبت اولیه ذخیره شد؛ اتصال بک‌اند در مرحلهٔ بعد فعال می‌شود');
-  });
+  $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submitRegistration(); });
 
   // ── شروع ──
-  // پر کردن انتخاب دسته‌بندی فرم ثبت
   $('#regCat').innerHTML = Object.entries(CFG.CATEGORIES)
     .map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
   renderSlides();
   renderBusinesses();
   render();
-  // واکشی اولیهٔ کانال‌ها فقط یک‌بار و بی‌صدا (برای جست‌وجو و دسته‌ها)
+  // واکشی اولیه — هر داده فقط یک‌بار در هر بازدید
+  loadSlides().then(renderSlides).catch(() => {});
+  loadBusinesses().then(renderBusinesses).catch(() => {});
   loadChannels().then(() => { if (currentView() === 'cats') renderCats(); })
     .catch(() => toast('دریافت کانال‌ها ناموفق بود'));
 })();
