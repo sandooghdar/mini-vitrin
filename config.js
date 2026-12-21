@@ -9,12 +9,12 @@ window.MINI_CONFIG = {
 
   // ===== دسته‌بندی‌ها =====
   CATEGORIES: {
-    shopping:      { label: 'فروشگاهی',  color: '#F97316', icon: '🛍' },
-    service:       { label: 'خدمات',     color: '#3B82F6', icon: '🛠' },
-    education:     { label: 'آموزشی',    color: '#10B981', icon: '📚' },
-    entertainment: { label: 'سرگرمی',    color: '#8B5CF6', icon: '🎬' },
-    news:          { label: 'خبری',      color: '#6B7280', icon: '📰' },
-    local:         { label: 'محلی',      color: '#0F766E', icon: '📍' },
+    shopping:      { label: 'فروشگاهی',  color: '#F97316', icon: 'shopping' },
+    service:       { label: 'خدمات',     color: '#3B82F6', icon: 'service' },
+    education:     { label: 'آموزشی',    color: '#10B981', icon: 'education' },
+    entertainment: { label: 'سرگرمی',    color: '#8B5CF6', icon: 'entertainment' },
+    news:          { label: 'خبری',      color: '#6B7280', icon: 'news' },
+    local:         { label: 'محلی',      color: '#0F766E', icon: 'local' },
   },
 
   // ===== پشتیبان ثابت (اگر جدول slides/businesses خالی بود یا خواندن نشد) =====

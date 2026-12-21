@@ -11,6 +11,21 @@
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+  // ── آیکون‌های مینیمال فلت (خطی، هم‌رنگ متن) ──
+  const ICONS = {
+    shopping:      '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3L5 8Z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg>',
+    service:       '<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.6 4.9L3.5 16.8a2 2 0 1 0 2.8 2.8l5.4-5.4a4 4 0 0 0 4.9-5.6l-2.8 2.8-2.5-2.5 3.2-2.4Z"/></svg>',
+    education:     '<svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13.5v15H6a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h13.5"/><path d="M9 7.5h6"/></svg>',
+    entertainment: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 9 18-3M9.5 5l3 4M15.5 5l3 4"/></svg>',
+    news:          '<svg viewBox="0 0 24 24"><path d="M4 5h13v14H5.5A1.5 1.5 0 0 1 4 17.5V5Z"/><path d="M17 9h3v8.5a1.5 1.5 0 0 1-3 0"/><path d="M7 8.5h7M7 11.5h7M7 14.5h4.5"/></svg>',
+    local:         '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
+    store:         '<svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5v9.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9.5M4 9.5h16M9.5 20v-5h5v5"/></svg>',
+    pin:           '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
+    check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
+    user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
+  };
+  const icon = (name) => ICONS[name] || ICONS.store;
+
   function when(iso) {
     if (!iso) return '';
     const diff = Date.now() - new Date(iso).getTime();
@@ -105,7 +120,7 @@
   }
 
   function channelCard(c) {
-    const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: '•' };
+    const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: 'store' };
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     return `
       <a class="ch-card" href="${esc(c.link)}" target="_blank" rel="noopener">
@@ -114,7 +129,7 @@
           <div class="ch-name">${esc(c.name)}${kindLabel ? ` <span class="muted">· ${kindLabel}</span>` : ''}</div>
           <div class="ch-desc">${esc((c.description || '').slice(0, 70))}</div>
           <div class="ch-meta">
-            <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${cat.icon} ${cat.label}</span>
+            <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
             ${c.member_count ? `<span class="muted">${faDigits(c.member_count)} عضو</span>` : ''}
           </div>
         </div>
@@ -145,7 +160,7 @@
       `<button class="cat-chip ${!state.cat ? 'active' : ''}" data-cat="">همه</button>` +
       Object.entries(CFG.CATEGORIES).map(([k, c]) =>
         `<button class="cat-chip ${state.cat === k ? 'active' : ''}" data-cat="${k}"
-           style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${c.icon} ${c.label}</button>`
+           style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
     document.querySelectorAll('.cat-chips').forEach((el) => { el.innerHTML = html; });
   }
@@ -153,7 +168,7 @@
   function renderBusinesses() {
     $('#bizList').innerHTML = (state.businesses || CFG.BUSINESSES).map((b) => `
       <div class="biz-card">
-        <div class="biz-icon">${b.icon || '🏪'}</div>
+        <div class="biz-icon">${icon(b.icon in ICONS ? b.icon : "store")}</div>
         <div><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
       </div>`).join('');
   }
@@ -166,7 +181,7 @@
         ${n.description ? `<div class="need-desc">${esc(n.description.slice(0, 90))}</div>` : ''}
         <div class="need-meta">
           <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${cat.label}</span>
-          ${n.location ? `<span class="muted">📍 ${esc(n.location)}</span>` : ''}
+          ${n.location ? `<span class="muted">${icon("pin")} ${esc(n.location)}</span>` : ''}
           <span class="muted">${when(n.created_at)}</span>
         </div>
       </div>`;
@@ -222,7 +237,7 @@
     if (s) {
       box.innerHTML = `
         <div class="card center-card">
-          <div class="big-icon">✅</div>
+          <div class="big-icon">${icon("check")}</div>
           <h2>${esc(s.user.display_name || 'کاربر ایتا')}</h2>
           <p class="muted">وارد شدی با هویت ایتا (شناسهٔ ${faDigits(s.user.eitaa_user_id || s.user.id)})</p>
           <button class="btn-primary" id="logoutBtn">خروج</button>
@@ -233,7 +248,7 @@
     if (window.VMiniAuth.inEitaa()) {
       box.innerHTML = `
         <div class="card center-card">
-          <div class="big-icon">👤</div>
+          <div class="big-icon">${icon("user")}</div>
           <h2>حساب کاربری</h2>
           <p class="muted">ورود بدون شماره و بدون پیامک، مستقیم با هویت ایتا.</p>
           <button class="btn-primary" id="loginBtn">ورود با ایتا</button>
@@ -248,7 +263,7 @@
     }
     box.innerHTML = `
       <div class="card center-card">
-        <div class="big-icon">👤</div>
+        <div class="big-icon">${icon("user")}</div>
         <h2>حساب کاربری</h2>
         <p class="muted">ورود با ایتا فقط داخل برنامک ایتا کار می‌کند؛
         این صفحه را از برنامک باز کن.</p>

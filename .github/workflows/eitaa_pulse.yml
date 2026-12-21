@@ -1,0 +1,39 @@
+# نبض زندهٔ ویترین مینی — به‌روزرسانی تعداد اعضای کانال‌ها از ایتا
+# مقادیر ARIANET_URL و ARIANET_ANON_KEY رمز نیستند: کلید Anon عمومی است
+# (در فایل config.js سایت هم هست) و فقط خواندنِ ردیف‌های منتشرشده و
+# به‌روزرسانی member_count را می‌دهد. هیچ رمز حساسی در این فایل نیست.
+
+name: eitaa_pulse
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # هر پنج دقیقه
+  workflow_dispatch:          # اجرای دستی از تب Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eitaa_pulse
+  cancel-in-progress: false
+
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: نصب وابستگی‌ها
+        run: pip install eitaa requests
+
+      - name: اجرای نبض
+        env:
+          ARIANET_URL: https://yxmtq3caijh0fao8kfiu.baas.arianet.app
+          ARIANET_ANON_KEY: eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZjg3ZmFhNjcxOTUyNGFiMSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMyMjY0MTgsImlhdCI6MTc5Nzg2NjQxOCwiaXNzIjoiaHR0cHM6Ly95eG10cTNjYWlqaDBmYW84a2ZpdS5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJ5eG10cTNjYWlqaDBmYW84a2ZpdSIsInJvbGUiOiJhbm9uIn0.6wkxMvIONQbHGA0q8PoZzbG5wYr-_hCfDoiCs3NzClNuA8fUFXESAK97sXP2Y_rLby_Q8ltFVn5qJw0xXfE4fQ
+        run: python eitaa_pulse.py
