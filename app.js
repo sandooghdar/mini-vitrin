@@ -204,7 +204,7 @@
   async function loadChannels() {
     if (state.channels) return state.channels;
     state.channels = await rest(
-      'channels?select=id,name,kind,category,link,description,avatar_char,avatar_url,eitaa_verified,member_count,votes,views_avg,last_post_at,created_at' +
+      'channels?select=id,name,kind,category,link,description,avatar_char,avatar_url,eitaa_verified,member_count,member_count_prev,votes,views_avg,last_post_at,created_at' +
       '&status=eq.approved&order=votes.desc&limit=60'
     );
     loadClickStats();

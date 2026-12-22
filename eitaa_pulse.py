@@ -135,7 +135,7 @@ def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), head
 def get_channels():
     url = (
         f"{ARIANET_URL}/channels?select=id,name,link,member_count,last_post_at,"
-        "avatar_url,eitaa_verified&status=eq.approved&order=id.asc&limit=200"
+        "avatar_url,eitaa_verified,eitaa_gid,member_count_prev&status=eq.approved&order=id.asc&limit=200"
     )
     print(f"→ دریافت لیست کانال‌ها از آریانت: {url}", flush=True)
     res = request_with_retry("GET", url)
@@ -331,93 +331,76 @@ def main():
         name = ch.get("name")
         username = extract_username(ch.get("link", ""))
 
-        # گروه با لینک پیوستن (joinchat): لینک عمومی است؛ نام کاربری ندارد.
-        # از صفحهٔ پیوستن: شمار اعضا، لوگو (با فیلتر لوگوی پیش‌فرض ایتا)،
-        # بیو (اگر واقعی باشد، نه متن دعوت عمومی) و در صورت یافتن نام کاربری
-        # عمومی در صفحه، آخرین پست هم مثل کانال استخراج می‌شود.
+        # گروه ایتا: گروه‌ها فقط لینک جوین دارند و شناسهٔ عددی اختصاصی
+        # (مثل 44434462) کلید صفحهٔ شناسه و لینک‌های پست‌شان است — درس کاربر.
+        # اولویت: شناسهٔ عددی از دیتابیس (یا og:url صفحهٔ پیوستن) → صفحهٔ شناسه
+        # برای زمان پست و لوگوی واقعی؛ صفحهٔ پیوستن برای اعضا و لوگو/بیوی جایگزین.
         jhash = extract_joinchat_hash(ch.get("link", ""))
-        if jhash:
-            print(f"🔍 بررسی نبض گروه: {name} (joinchat/{jhash[:8]}…)", flush=True)
+        gid = (str(ch.get("eitaa_gid") or "").strip() or None)
+        if jhash or gid:
+            label = f"gid/{gid}" if gid else f"joinchat/{jhash[:8]}…"
+            print(f"🔍 بررسی نبض گروه: {name} ({label})", flush=True)
             try:
-                gj = fetch_page_html(f"joinchat/{jhash}")
-                members = members_from_html(gj) if gj else None
-                avatar = avatar_from_html(gj) if gj else None
-                # لوگوی پیش‌فرض ایتا (e_logo.png) لوگوی گروه نیست — درس کاربر
-                if avatar and is_default_avatar(avatar):
-                    avatar = None
-                bio = description_from_html(gj) if gj else None
                 payload = {}
-                if members:
-                    payload["member_count"] = members
-                    # روند اعضا برای چیپ نبض گروه‌ها
-                    if ch.get("member_count") is not None and int(ch["member_count"]) != int(members):
-                        payload["member_count_prev"] = int(ch["member_count"])
-                if avatar:
-                    payload["avatar_url"] = avatar
-                if bio:
-                    payload["description"] = bio
-                # اگر صفحهٔ پیوستن به صفحهٔ عمومی گروه اشاره دارد، آخرین پست
-                # مثل کانال استخراج می‌شود
-                guser = extract_public_username(gj) if gj else None
-                if guser:
-                    try:
-                        info = get_info(guser)
-                        if info.get("users"):
-                            payload["member_count"] = info["users"]
-                        if info.get("description"):
-                            payload["description"] = info["description"]
-                        if info.get("image_url") and not is_default_avatar(info["image_url"]):
-                            payload["avatar_url"] = info["image_url"]
-                        if info.get("is_verified") is not None:
-                            payload["eitaa_verified"] = bool(info["is_verified"])
-                    except Exception:
-                        pass
-                    try:
-                        pj = fetch_page_html(guser)
-                        last_post = extract_last_post_time(pj) if pj else None
-                        if last_post:
-                            payload["last_post_at"] = last_post
-                    except Exception:
-                        pass
-                # شناسهٔ عددی گروه (درس کاربر ۱۴۰۵/۱۰/۰۲: گروه‌ها فقط لینک جوین
-                # دارند و شناسهٔ عددی‌شان مثل 44434462 است؛ پست‌ها لینک عمیق
-                # eitaa.com/<gid>/<post> دارند). از دیتابیس یا og:url صفحهٔ پیوستن.
-                gid = ch.get("eitaa_gid") or extract_gid_probe(gj)
+                # ۱) صفحهٔ شناسهٔ عددی (اگر gid داریم): زمان پست و لوگوی واقعی
                 if gid:
-                    print(f"   · شناسهٔ عددی گروه: {gid}", flush=True)
+                    gj2 = None
                     try:
                         gj2 = fetch_page_html(gid)
-                        last_post = extract_last_post_time(gj2) if gj2 else None
+                    except Exception as e:
+                        print(f"   ⚠ خطا در خواندن صفحهٔ شناسهٔ گروه: {e}", flush=True)
+                    if gj2:
+                        last_post = extract_last_post_time(gj2)
                         if last_post:
                             payload["last_post_at"] = last_post
                             print(f"   ✓ آخرین پست: {last_post}", flush=True)
                         else:
-                            print("   · صفحهٔ شناسه زمان پست در HTML ندارد", flush=True)
-                        og_av = og_meta(gj2, "og:image") if gj2 else None
+                            print("   · زمان پست در صفحهٔ شناسه نبود", flush=True)
+                        og_av = og_meta(gj2, "og:image")
                         if og_av and not is_default_avatar(og_av):
                             payload["avatar_url"] = normalize_url(og_av)
-                            print("   ✓ لوگو از og:image صفحهٔ شناسه ثبت شد", flush=True)
-                        og_desc = og_meta(gj2, "og:description") if gj2 else None
+                            print("   ✓ لوگو: از og:image صفحهٔ شناسه ثبت شد", flush=True)
+                        else:
+                            print("   · لوگو: در صفحهٔ شناسه نبود", flush=True)
+                        og_desc = og_meta(gj2, "og:description")
                         if og_desc:
                             print(f"   · og:description صفحهٔ شناسه: {og_desc[:60]}…", flush=True)
-                    except Exception as e:
-                        print(f"   ⚠ خطا در خواندن صفحهٔ شناسهٔ گروه: {e}", flush=True)
+                    else:
+                        print("   ✗ صفحهٔ شناسه خوانده نشد", flush=True)
+                # ۲) صفحهٔ پیوستن: اعضا (منبع پایا) و لوگو/بیوی جایگزین
+                if jhash:
+                    gj = fetch_page_html(f"joinchat/{jhash}")
+                    members = members_from_html(gj) if gj else None
+                    if members:
+                        payload["member_count"] = members
+                        # روند اعضا برای چیپ نبض گروه‌ها
+                        if ch.get("member_count") is not None and int(ch["member_count"]) != int(members):
+                            payload["member_count_prev"] = int(ch["member_count"])
+                        print(f"   ✓ اعضا: {members}", flush=True)
+                    if not payload.get("avatar_url"):
+                        avatar = avatar_from_html(gj) if gj else None
+                        # لوگوی پیش‌فرض ایتا (e_logo.png) لوگوی گروه نیست — درس کاربر
+                        if avatar and is_default_avatar(avatar):
+                            avatar = None
+                        if avatar:
+                            payload["avatar_url"] = avatar
+                            print("   ✓ لوگو: از صفحهٔ پیوستن ثبت شد", flush=True)
+                    if not payload.get("description"):
+                        bio = description_from_html(gj) if gj else None
+                        if bio:
+                            payload["description"] = bio
+                            print("   ✓ بیو: از صفحهٔ پیوستن ثبت شد", flush=True)
+                    # اگر gid از دیتابیس نیامده باشد، شاید og:url صفحهٔ پیوستن بدهد
+                    if not gid:
+                        gid = extract_gid_probe(gj)
+                        if gid:
+                            print(f"   · شناسهٔ عددی از og:url صفحهٔ پیوستن: {gid}", flush=True)
                 if payload:
                     patch_channel(ch["id"], payload)
                     updated += 1
-                    if members:
-                        print(f"   ✓ اعضا: {members}", flush=True)
-                    if avatar:
-                        print("   ✓ لوگو: ثبت شد", flush=True)
-                    if bio:
-                        print("   ✓ بیو: ثبت شد", flush=True)
-                    if payload.get("last_post_at"):
-                        print(f"   ✓ آخرین پست: {payload['last_post_at']}", flush=True)
-                    elif not guser:
-                        print("   · صفحهٔ پیوستن زمان پست ندارد؛ برای ردیابی فعالیت، لینک عمومی گروه (eitaa.com/نام‌کاربری) لازم است", flush=True)
-                    print(f"   ✓ لوگو: {'ثبت شد' if avatar else 'در صفحه نبود'}", flush=True)
+                    print("   ✅ به‌روزرسانی شد", flush=True)
                 else:
-                    print("   ℹ شمار اعضا و لوگو در صفحهٔ پیوستن پیدا نشد؛ بدون تغییر.", flush=True)
+                    print("   ℹ هیچ دادهٔ تازه‌ای پیدا نشد؛ بدون تغییر.", flush=True)
             except Exception as e:
                 print(f"   ⚠ خطا در نبض گروه: {e}", flush=True)
             continue
