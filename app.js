@@ -78,7 +78,7 @@
   async function loadChannels() {
     if (state.channels) return state.channels;
     state.channels = await rest(
-      'channels?select=id,name,kind,category,link,description,avatar_char,member_count,votes' +
+      'channels?select=id,name,kind,category,link,description,avatar_char,member_count,votes,views_avg' +
       '&status=eq.approved&order=votes.desc&limit=60'
     );
     return state.channels;
@@ -125,6 +125,7 @@
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     const members = Number(c.member_count || 0);
     const votes = Number(c.votes || 0);
+    const views = Number(c.views_avg || 0);
     // نبض فعالیت: کانال با عضو شمرده‌شده «فعال» است (همان نشان فعال/راکد ویترینم)
     const pulse = members > 0
       ? '<span class="dot dot--on" title="فعال"></span>'
@@ -144,7 +145,7 @@
           </div>
           <div class="ch-foot">
             <span class="ch-votes" title="مجموع رأی">${icon('heart')} ${faDigits(votes)}</span>
-            <span class="ch-view">مشاهده کانال</span>
+            <span class="ch-view">مشاهده کانال${views ? ' ' + faDigits(views) : ''}</span>
           </div>
         </div>
       </a>`;

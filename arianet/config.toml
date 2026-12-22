@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.admin]
 verify_jwt = true
+
+# تابع نبض زنده (الگوی ویترینم): در ریپو نگه داشته می‌شود ولی مثل ویترینم
+# فراخوانی زمان‌بندی‌شده‌اش خاموش است (بازدید همیشه ۱ برمی‌گشت؛ درس ویترینم).
+# برای فعال‌سازی: Secrets پنل (REST_BASE_URL) + کلید «در دسترس گذاشتن Service Key».
+[functions.eitaa-pulse]
+verify_jwt = true

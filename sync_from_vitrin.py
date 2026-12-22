@@ -74,7 +74,7 @@ def main():
     print("→ خواندن کانال‌های تأییدشدهٔ ویترینم…", flush=True)
     src = get_json(
         f"{VITRIN_URL}/channels?select=name,category,link,description,avatar_char,"
-        f"member_count,votes,status,created_at&status=eq.approved&order=id.asc&limit=1000",
+        f"member_count,votes,views_avg,status,created_at&status=eq.approved&order=id.asc&limit=1000",
         VITRIN_ANON_KEY,
     )
     print(f"  ویترینم: {len(src)} کانال تأییدشده", flush=True)
@@ -99,6 +99,7 @@ def main():
             "avatar_char": c.get("avatar_char"),
             "member_count": int(c.get("member_count") or 0),
             "votes": int(c.get("votes") or 0),
+            "views_avg": int(c.get("views_avg") or 0),
             "status": "approved",
             "created_at": c.get("created_at"),
         })
