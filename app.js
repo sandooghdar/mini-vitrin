@@ -55,6 +55,16 @@
     if (!res.ok) throw new Error('REST ' + res.status);
     return res.json();
   }
+  // POST به REST (برای RPCها — صفر invocation تابع)
+  async function restPost(path, body) {
+    const res = await fetch(`${CFG.API_URL}/${path}`, {
+      method: 'POST',
+      headers: { ...HEADERS, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      body: JSON.stringify(body || {}),
+    });
+    if (!res.ok) throw new Error('REST ' + res.status);
+    return res.json();
+  }
 
   // ── بازدیدکننده و رأی — عیناً الگوی ویترینم (data.js) ──
   // شناسهٔ رأی‌دهنده: کاربر واردشده → شناسهٔ حسابش (پایدار)؛ وگرنه شناسهٔ مرورگر.
@@ -437,7 +447,8 @@
       <div class="need-answers">
         <h3>پاسخ‌ها</h3>
         <div id="answersBox"><div class="loading">در حال بارگذاری…</div></div>
-      </div>`;
+      </div>
+      <div id="answerFormBox"></div>`;
     try {
       const rows = await rest(
         `need_answers?select=id,message,visitor,created_at&need_id=eq.${encodeURIComponent(id)}&order=id.asc&limit=100`
@@ -452,6 +463,50 @@
     } catch (e) {
       $('#answersBox').innerHTML = '<div class="empty">دریافت پاسخ‌ها ناموفق بود</div>';
     }
+    // فرم پاسخ (REST رایگان؛ ثبت مستقیم در need_answers)
+    const s = window.VMiniAuth.current();
+    const formBox = $('#answerFormBox');
+    if (!s) {
+      formBox.innerHTML = `
+        <div class="answer-form" style="text-align:center">
+          <h3>پاسخ‌تان را بگویید</h3>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px">برای ثبت پاسخ، وارد حساب کاربری شوید.</p>
+          <a class="btn btn-primary" href="#account">ورود / حساب کاربری</a>
+        </div>`;
+      return;
+    }
+    formBox.innerHTML = `
+      <div class="answer-form">
+        <h3>پاسخ‌تان را بگویید</h3>
+        <textarea id="answerMsg" placeholder="راه‌حل، پیشنهاد یا کانال مناسب برای این نیاز…"></textarea>
+        <input id="answerLink" type="url" inputmode="url" dir="ltr" placeholder="https://eitaa.com/… (لینک کانال، اختیاری)">
+        <button class="btn btn-primary" id="answerSend">ثبت پاسخ</button>
+      </div>`;
+    $('#answerSend').addEventListener('click', async () => {
+      const msg = $('#answerMsg').value.trim();
+      const link = $('#answerLink').value.trim();
+      if (!msg) { alert('متن پاسخ را بنویسید.'); return; }
+      if (link && !/^https?:\/\/.+\..+/.test(link)) { alert('لینک کانال معتبر نیست.'); return; }
+      const btn = $('#answerSend');
+      btn.disabled = true;
+      btn.textContent = 'در حال ثبت…';
+      try {
+        await fetch(`${CFG.API_URL}/need_answers`, {
+          method: 'POST',
+          headers: { ...HEADERS, 'Content-Type': 'application/json' },
+          body: JSON.stringify([{ need_id: Number(id), message: msg, visitor: s.user.display_name || 'کاربر ایتا', channel_id: null }]),
+        });
+        $('#answerMsg').value = '';
+        $('#answerLink').value = '';
+        btn.textContent = 'ثبت شد ✓';
+        await renderNeedDetail(id);
+        loadAnswerCounts().then(renderNeeds).catch(() => {});
+      } catch (e) {
+        alert('ثبت پاسخ ناموفق بود؛ دوباره تلاش کنید.');
+        btn.disabled = false;
+        btn.textContent = 'ثبت پاسخ';
+      }
+    });
   }
 
   async function renderNeeds() {
@@ -822,6 +877,66 @@
     renderNeedChips();
     renderNeeds();
   });
+
+  // ── زنگولهٔ اعلان‌ها (الگوی notify.js ویترینم؛ همه با REST، صفر invocation) ──
+  const BELL_KEY = 'mini_bell_v1';
+  function bellCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(BELL_KEY) || 'null');
+      if (c && Date.now() - c.t < 10 * 60 * 1000) return c.items;
+    } catch (e) {}
+    return null;
+  }
+  async function fetchNotifications() {
+    const s = window.VMiniAuth.current();
+    if (s) return (await restPost('rpc/my_notifications', { p_token: s.token })) || [];
+    return (await rest('notifications?select=id,title,body,kind,created_at&user_id=is.null&order=created_at.desc&limit=20')) || [];
+  }
+  async function refreshBell() {
+    const badge = $('#bellBadge');
+    try {
+      let items = bellCache();
+      if (!items) { items = await fetchNotifications(); try { localStorage.setItem(BELL_KEY, JSON.stringify({ t: Date.now(), items })); } catch (e) {} }
+      const unread = items.filter((n) => n.unread !== false).length;
+      badge.hidden = unread === 0;
+      badge.textContent = faDigits(unread);
+    } catch (e) { badge.hidden = true; }
+  }
+  function renderBellList(items) {
+    $('#bellList').innerHTML = items.length
+      ? items.map((n) => `
+          <div class="notif-item">
+            <div class="notif-item__title">${n.unread ? '<span class="notif-item__dot"></span>' : ''}${esc(n.title || 'اعلان')}</div>
+            ${n.body ? `<div class="notif-item__body">${esc(n.body)}</div>` : ''}
+            <div class="notif-item__time">${when(n.created_at)}</div>
+          </div>`).join('')
+      : '<div class="empty" style="padding:16px">اعلانی نیست</div>';
+  }
+  $('#bellBtn').addEventListener('click', async () => {
+    const panel = $('#bellPanel');
+    panel.hidden = !panel.hidden;
+    if (panel.hidden) return;
+    try {
+      const items = await fetchNotifications();
+      renderBellList(items);
+      $('#bellBadge').hidden = true;
+      try { localStorage.setItem(BELL_KEY, JSON.stringify({ t: Date.now(), items })); } catch (e) {}
+      // خوانده‌شده‌ها (فقط برای کاربر واردشده؛ RPC امن)
+      const s = window.VMiniAuth.current();
+      const unreadIds = items.filter((n) => n.unread).map((n) => n.id);
+      if (s && unreadIds.length) {
+        restPost('rpc/notif_mark_read', { p_token: s.token, p_ids: unreadIds }).catch(() => {});
+      }
+    } catch (e) {
+      $('#bellList').innerHTML = '<div class="empty" style="padding:16px">دریافت اعلان‌ها ناموفق بود</div>';
+    }
+  });
+  $('#bellClose').addEventListener('click', () => { $('#bellPanel').hidden = true; });
+  document.addEventListener('click', (e) => {
+    const p = $('#bellPanel');
+    if (!p.hidden && !e.target.closest('#bellPanel') && !e.target.closest('#bellBtn')) p.hidden = true;
+  });
+  refreshBell();
 
   $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submitRegistration(); });
 

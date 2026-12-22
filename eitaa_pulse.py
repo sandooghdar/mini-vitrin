@@ -85,14 +85,23 @@ def parse_time(value):
 
 
 def extract_username(link):
-    """آدرس ایتا (https://eitaa.com/username یا @username) → username"""
+    """آدرس ایتا (https://eitaa.com/username یا @username) → username
+    لینک‌های joinchat (گروه‌های خصوصی) نام کاربری ندارند → None"""
     if not link:
         return None
     s = str(link).strip()
+    if "/joinchat/" in s:
+        return None
     m = re.search(r"eitaa\.com/([A-Za-z0-9_]+)", s)
     if m:
         return m.group(1)
     m = re.match(r"^@?([A-Za-z0-9_]{4,})$", s)
+    return m.group(1) if m else None
+
+
+def extract_joinchat_hash(link):
+    """لینک گروه خصوصی (https://eitaa.com/joinchat/HASH) → HASH"""
+    m = re.search(r"/joinchat/([A-Za-z0-9_-]+)", str(link or ""))
     return m.group(1) if m else None
 
 
@@ -254,6 +263,24 @@ def main():
     for ch in channels:
         name = ch.get("name")
         username = extract_username(ch.get("link", ""))
+
+        # گروه خصوصی (joinchat): نام کاربری ندارد؛ شمار اعضا از صفحهٔ پیوستن
+        jhash = extract_joinchat_hash(ch.get("link", ""))
+        if jhash:
+            print(f"🔍 بررسی نبض گروه خصوصی: {name} (joinchat/{jhash[:8]}…)", flush=True)
+            try:
+                gj = fetch_page_html(f"joinchat/{jhash}")
+                members = members_from_html(gj) if gj else None
+                if members:
+                    patch_channel(ch["id"], {"member_count": members})
+                    updated += 1
+                    print(f"   ✓ اعضا: {members}", flush=True)
+                else:
+                    print("   ℹ شمار اعضا در صفحهٔ پیوستن پیدا نشد؛ بدون تغییر.", flush=True)
+            except Exception as e:
+                print(f"   ⚠ خطا در نبض گروه: {e}", flush=True)
+            continue
+
         if not username:
             print(f"⏭ کانال «{name}» نام کاربری معتبر ایتا ندارد؛ رد شد.", flush=True)
             continue

@@ -56,7 +56,7 @@ def get_json(url, key):
 
 
 def post_batch(url, rows, key, label):
-    """ثبت دسته‌ای (حداکثر ۱۰۰ ردیف در هر درخواست)"""
+    """ثبت دسته‌ای (حداکثر ۱۰۰ ردیف در هر درخواست)؛ هر شکست = خروج غیرصفر"""
     ok = 0
     for i in range(0, len(rows), 100):
         chunk = rows[i:i + 100]
@@ -66,6 +66,7 @@ def post_batch(url, rows, key, label):
             print(f"  ✓ {label}: {len(chunk)} ردیف ثبت شد", flush=True)
         else:
             print(f"  ✗ {label}: کد {code} — {text[:200]}", flush=True)
+            raise SystemExit(f"ثبت {label} شکست خورد (کد {code}) — ورک‌فلو قرمز می‌شود تا مشکل دیده شود")
     return ok
 
 
