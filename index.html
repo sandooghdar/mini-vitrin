@@ -61,11 +61,20 @@
   }
   .cat-chip.active { border-color: transparent; font-weight: 700; }
 
-  /* ── کارت کانال ── */
+  /* ── کارت کانال (رنگ و لعاب ویترینم: ته‌رنگ و لبهٔ دسته‌ای) ── */
   .ch-card {
-    display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line);
+    display: flex; gap: 12px; background: var(--cat-tint, var(--card));
+    border: 1px solid var(--cat-border, var(--line));
     border-radius: var(--radius); padding: 12px; margin-bottom: 10px; text-decoration: none; color: inherit;
+    cursor: pointer; transition: transform .15s, box-shadow .15s;
   }
+  .ch-card:hover { transform: translateY(-2px); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  .ch-card[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: #FFF6EC;      --cat-border: rgba(249,115,22,0.22); }
+  .ch-card[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: #EFF6FF;       --cat-border: rgba(59,130,246,0.22); }
+  .ch-card[data-cat="education"]     { --cat-color: #10B981; --cat-tint: #ECFDF5;     --cat-border: rgba(16,185,129,0.22); }
+  .ch-card[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: #F5F3FF; --cat-border: rgba(139,92,246,0.22); }
+  .ch-card[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: #F3F4F6;          --cat-border: rgba(107,114,128,0.22); }
+  .ch-card[data-cat="local"]         { --cat-color: #0F766E; --cat-tint: #F0FDFA;         --cat-border: rgba(15,118,110,0.22); }
   .ch-avatar {
     width: 46px; height: 46px; border-radius: 5px; color: #fff; font-size: 19px; font-weight: 800;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -122,14 +131,64 @@
   .biz-name { font-size: 14px; font-weight: 700; }
   .biz-text { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-  /* ── نیاز ── */
+  /* ── نیاز (هم‌رنگ کارت کانال، الگوی ویترینم) ── */
   .need-card {
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 13px; margin-bottom: 10px;
+    background: var(--cat-tint, var(--card)); border: 1px solid var(--cat-border, var(--line));
+    border-radius: var(--radius); padding: 13px; margin-bottom: 10px;
   }
+  .need-card[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: #FFF6EC;      --cat-border: rgba(249,115,22,0.22); }
+  .need-card[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: #EFF6FF;       --cat-border: rgba(59,130,246,0.22); }
+  .need-card[data-cat="education"]     { --cat-color: #10B981; --cat-tint: #ECFDF5;     --cat-border: rgba(16,185,129,0.22); }
+  .need-card[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: #F5F3FF; --cat-border: rgba(139,92,246,0.22); }
+  .need-card[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: #F3F4F6;          --cat-border: rgba(107,114,128,0.22); }
+  .need-card[data-cat="local"]         { --cat-color: #0F766E; --cat-tint: #F0FDFA;         --cat-border: rgba(15,118,110,0.22); }
   .need-title { font-size: 14px; font-weight: 700; }
   .need-desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.7; }
   .need-meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+
+  /* ── پاسپورت کانال (الگوی channel.html ویترینم) ── */
+  .back-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); margin-bottom: 12px; text-decoration: none; }
+  .passport { background: var(--cat-tint, var(--card)); border: 1px solid var(--cat-border, var(--line));
+    border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,0.04); overflow: hidden; }
+  .passport[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: #FFF6EC;      --cat-border: rgba(249,115,22,0.22); }
+  .passport[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: #EFF6FF;       --cat-border: rgba(59,130,246,0.22); }
+  .passport[data-cat="education"]     { --cat-color: #10B981; --cat-tint: #ECFDF5;     --cat-border: rgba(16,185,129,0.22); }
+  .passport[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: #F5F3FF; --cat-border: rgba(139,92,246,0.22); }
+  .passport[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: #F3F4F6;          --cat-border: rgba(107,114,128,0.22); }
+  .passport[data-cat="local"]         { --cat-color: #0F766E; --cat-tint: #F0FDFA;         --cat-border: rgba(15,118,110,0.22); }
+  .passport__top { background: var(--cat-color, var(--primary)); color: #fff; padding: 18px 16px 14px;
+    display: flex; align-items: center; gap: 12px; }
+  .passport__avatar { width: 64px; height: 64px; flex-shrink: 0; border-radius: var(--radius); overflow: hidden;
+    background: rgba(255,255,255,0.22); display: grid; place-items: center;
+    font-size: 28px; font-weight: 800; color: #fff; }
+  .passport__avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .passport__id { flex: 1; min-width: 0; }
+  .passport__name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .passport__name { font-size: 17px; font-weight: 800; margin: 0; }
+  .passport__cat { font-size: 12px; opacity: 0.92; }
+  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; line-height: 1.6; }
+  .badge svg { width: 11px; height: 11px; }
+  .badge--eitaa { background: rgba(255,255,255,0.25); color: #fff; }
+  .badge--pending { background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+  .passport__body { padding: 14px 16px 16px; background: var(--card); }
+  .passport__desc { margin: 0 0 14px; font-size: 14px; color: var(--ink); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+  .stat b { display: block; font-size: 16px; font-weight: 800; color: var(--ink); }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .stat--wide { grid-column: 1 / -1; }
+  .passport__actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn-go { flex: 1; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--cat-color, var(--primary)); color: #fff; border: none; border-radius: var(--radius);
+    font-size: 15px; font-weight: 700; cursor: pointer; }
+  .btn-go:active { transform: scale(0.98); }
+  .btn-vote { width: 56px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .btn-vote.voted { color: #E11D48; border-color: #FECDD3; background: #FFF1F2; }
+  .btn-vote svg { width: 16px; height: 16px; }
+  .passport__link { margin-top: 10px; font-size: 12px; color: var(--muted); word-break: break-all; direction: ltr; text-align: left; }
 
   .loading, .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0; }
 
@@ -282,6 +341,14 @@
 
   <!-- حساب -->
   <section id="view-account" hidden></section>
+
+  <!-- پاسپورت کانال (الگوی channel.html ویترینم) -->
+  <section id="view-channel" hidden>
+    <div class="section">
+      <a class="back-link" href="#cats">← بازگشت به ویترین</a>
+      <div id="passportBox"></div>
+    </div>
+  </section>
 </div>
 
 <!-- نوار ناوبری: خانه، دسته‌ها، [ثبت کانال]، بازار نیاز، حساب -->
@@ -296,8 +363,8 @@
 <div id="toast" role="status"></div>
 
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
-<script src="config.js?v=8"></script>
-<script src="auth.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="auth.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

@@ -145,13 +145,17 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'register', 'needs', 'account'];
+  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel'];
   function currentView() {
-    const v = (location.hash || '#home').slice(1);
+    const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
   }
+  function currentChannelId() {
+    const parts = (location.hash || '').slice(1).split('/');
+    return parts[0] === 'channel' && parts[1] ? parts[1] : null;
+  }
   function navigate(v) {
-    if (currentView() === v) { render(); return; }
+    if (currentView() === v.split('/')[0]) { render(); return; }
     location.hash = v;
   }
   window.addEventListener('hashchange', render);
@@ -163,7 +167,18 @@
   }
 
   // ── داده‌ها (کش در حافظهٔ صفحه؛ هیچ تایمر یا واکشی خودکار) ──
-  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '' };
+  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null };
+
+  // کلیک یکتا (الگوی ویترینم): از تابع channel_click_stats در دیتابیس
+  async function loadClickStats() {
+    if (state.clicks) return state.clicks;
+    try {
+      const rows = await rest('rpc/channel_click_stats');
+      state.clicks = {};
+      (rows || []).forEach((r) => { state.clicks[String(r.channel_id)] = Number(r.unique_clicks) || 0; });
+    } catch (e) { state.clicks = {}; }
+    return state.clicks;
+  }
 
   async function loadChannels() {
     if (state.channels) return state.channels;
@@ -171,6 +186,7 @@
       'channels?select=id,name,kind,category,link,description,avatar_char,avatar_url,eitaa_verified,member_count,votes,views_avg,last_post_at' +
       '&status=eq.approved&order=votes.desc&limit=60'
     );
+    loadClickStats();
     return state.channels;
   }
   async function loadNeeds() {
@@ -242,7 +258,8 @@
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     const members = Number(c.member_count || 0);
     const votes = Number(c.votes || 0);
-    const views = Number(c.views_avg || 0);
+    // «مشاهده» = کلیک یکتا (الگوی ویترینم: شمارندهٔ کلیک روی دکمهٔ مشاهده)
+    const views = clickStats[String(c.id)] || 0;
     const pulse = getPulse(c);
     const pulseBadge = `<span class="pulse-badge ${pulse.cls}">${pulse.text}</span>`;
     const vtick = c.eitaa_verified
@@ -254,7 +271,7 @@
     const activity = lastActivityLabel(c.last_post_at);
     const voted = hasVoted(c.id);
     return `
-      <a class="ch-card" href="${esc(c.link)}" data-id="${c.id}" target="_blank" rel="noopener">
+      <div class="ch-card" data-cat="${esc(c.category || '')}" data-id="${c.id}">
         <div class="ch-avatar" style="background:${cat.color}">${avatar}</div>
         <div class="ch-body">
           <div class="ch-name-row">
@@ -269,10 +286,10 @@
           </div>
           <div class="ch-foot">
             <span class="btn--vote ${voted ? 'voted' : ''}" data-id="${c.id}" title="رأی با قلب">${icon('heart')} <span class="count">${faDigits(votes)}</span></span>
-            <span class="ch-view">مشاهده کانال${views ? ' ' + faDigits(views) : ''}</span>
+            <span class="ch-view" data-id="${c.id}" data-link="${esc(c.link)}" title="ورود به کانال در ایتا">مشاهده کانال${views ? ' ' + faDigits(views) : ''}</span>
           </div>
         </div>
-      </a>`;
+      </div>`;
   }
 
   // کانال منتخب خانه: بیشترین رأی (الگوی «کانال منتخب هفته» ویترینم)
@@ -329,7 +346,7 @@
   function needCard(n) {
     const cat = CFG.CATEGORIES[n.category] || { label: 'سایر', color: '#6B7280' };
     return `
-      <div class="need-card">
+      <div class="need-card" data-cat="${esc(n.category || '')}">
         <div class="need-title">${esc(n.title)}</div>
         ${n.description ? `<div class="need-desc">${esc(n.description.slice(0, 90))}</div>` : ''}
         <div class="need-meta">
@@ -352,6 +369,76 @@
   }
 
   // ── رندر کلی بر اساس نمای فعلی ──
+  // ── پاسپورت کانال (عین الگوی channel.html ویترینم) ──
+  function faDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+    } catch (e) { return ''; }
+  }
+  function getLeague(votes) {
+    votes = Number(votes) || 0;
+    if (votes >= 100) return { text: 'سپیدار', cls: 'league-diamond' };
+    if (votes >= 50) return { text: 'استوار', cls: 'league-gold' };
+    if (votes >= 15) return { text: 'نقره‌ای', cls: 'league-silver' };
+    return { text: 'نوپا', cls: 'league-bronze' };
+  }
+  function renderPassport() {
+    const box = $('#passportBox');
+    if (!box) return;
+    const id = currentChannelId();
+    if (!id) { box.innerHTML = '<div class="empty">کانال یافت نشد</div>'; return; }
+    if (!state.channels) {
+      box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
+      loadChannels().then(() => { if (currentView() === 'channel') renderPassport(); })
+        .catch(() => { box.innerHTML = '<div class="empty">بارگذاری نشد</div>'; });
+      return;
+    }
+    const c = state.channels.find((x) => String(x.id) === String(id));
+    if (!c) { box.innerHTML = '<div class="empty">کانال یافت نشد</div>'; return; }
+    const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: 'store' };
+    const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
+    const members = Number(c.member_count || 0);
+    const votes = Number(c.votes || 0);
+    const clicks = clickStats[String(c.id)] || 0;
+    const pulse = getPulse(c);
+    const league = getLeague(votes);
+    const voted = hasVoted(c.id);
+    const avatar = (c.avatar_url || '').trim()
+      ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
+      : esc(c.avatar_char || (c.name || 'ک').slice(0, 1));
+    const catLabel = `${icon(cat.icon)} ${cat.label}${kindLabel ? ' · ' + kindLabel : ''}`;
+    box.innerHTML = `
+      <div class="passport" data-cat="${esc(c.category || '')}">
+        <div class="passport__top">
+          <div class="passport__avatar">${avatar}</div>
+          <div class="passport__id">
+            <div class="passport__name-row">
+              <h1 class="passport__name">${esc(c.name)}</h1>
+              ${c.eitaa_verified ? `<span class="badge badge--eitaa" title="تأییدشده توسط ایتا">${icon('check')} ایتا</span>` : ''}
+              ${league ? `<span class="badge badge--pending">${league.text}</span>` : ''}
+            </div>
+            <div class="passport__cat">${catLabel}</div>
+          </div>
+        </div>
+        <div class="passport__body">
+          ${(c.description || '').trim() ? `<p class="passport__desc">${esc(c.description.trim())}</p>` : ''}
+          <div class="stats">
+            <div class="stat"><b>${faDigits(members)}</b><span>عضو واقعی</span></div>
+            <div class="stat"><b>${faDigits(votes)}</b><span>رأی با قلب</span></div>
+            <div class="stat"><b>${faDigits(clicks)}</b><span>کلیک یکتا (مشاهده)</span></div>
+            <div class="stat"><b>${pulse.text}</b><span>وضعیت فعالیت</span></div>
+            ${c.last_post_at ? `<div class="stat stat--wide"><b>${lastActivityLabel(c.last_post_at).replace('آخرین فعالیت: ', '')}</b><span>آخرین پست</span></div>` : ''}
+            ${c.created_at ? `<div class="stat stat--wide"><b>${faDate(c.created_at)}</b><span>عضویت در ویترین مینی</span></div>` : ''}
+          </div>
+          <div class="passport__actions">
+            <span class="btn-vote ${voted ? 'voted' : ''}" data-id="${c.id}" title="رأی با قلب">${icon('heart')} ${faDigits(votes)}</span>
+            <button class="btn-go" data-id="${c.id}" data-link="${esc(c.link)}">مشاهده کانال در ایتا</button>
+          </div>
+          <div class="passport__link">${esc(c.link)}</div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const v = currentView();
     VIEWS.forEach((name) => {
@@ -382,6 +469,7 @@
     if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
     if (v === 'needs') { renderNeedForm(); renderNeeds(); }
     if (v === 'account') renderAccount();
+    if (v === 'channel') { loadClickStats().then(renderPassport); }
   }
 
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده ──
@@ -529,22 +617,38 @@
       });
       return;
     }
+    // ورود به کانال در ایتا (دکمهٔ مشاهده روی کارت و دکمهٔ پاسپورت):
+    // اول کلیک یکتا ثبت می‌شود، بعد انتقال (الگوی go.html ویترینم)
+    const goBtn = e.target.closest('.ch-view, .btn-go');
+    if (goBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = goBtn.dataset.id;
+      const link = goBtn.dataset.link;
+      if (id) {
+        recordClick(id);
+        state.clicks = null; // شمارندهٔ کلیک تازه شود
+        loadClickStats();
+      }
+      const W = window.Eitaa && window.Eitaa.WebApp;
+      if (W && typeof W.openEitaaLink === 'function') {
+        try { W.openEitaaLink(link); } catch (err) { window.open(link, '_blank', 'noopener'); }
+      } else {
+        window.open(link, '_blank', 'noopener');
+      }
+      return;
+    }
+    // کلیک روی کارت کانال → صفحهٔ پاسپورت کانال (مثل ویترینم)
+    const card = e.target.closest('.ch-card[data-id]');
+    if (card) {
+      navigate('channel/' + card.dataset.id);
+      return;
+    }
     const chip = e.target.closest('.cat-chip');
     if (chip) {
       state.cat = chip.dataset.cat || null;
       if (currentView() === 'home') { navigate('cats'); return; }
       renderCatChips(); renderCats();
-    }
-    // باز کردن کانال داخل خود ایتا (نه وب‌سایت ایتا) وقتی برنامک داخل ایتا اجرا شده
-    const card = e.target.closest('a.ch-card[href]');
-    if (card) {
-      // ثبت کلیک یکتا قبل از انتقال (الگوی go.html ویترینم)
-      if (card.dataset.id) recordClick(card.dataset.id);
-      const W = window.Eitaa && window.Eitaa.WebApp;
-      if (W && typeof W.openEitaaLink === 'function') {
-        e.preventDefault();
-        try { W.openEitaaLink(card.href); } catch (err) { window.open(card.href, '_blank', 'noopener'); }
-      }
     }
   });
 
