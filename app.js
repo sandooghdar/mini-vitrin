@@ -180,6 +180,11 @@
     return state.clicks;
   }
 
+  // شمار کلیک یکتای یک کانال (از state.clicks که loadClickStats پر می‌کند)
+  function clickCount(id) {
+    return (state.clicks || {})[String(id)] || 0;
+  }
+
   async function loadChannels() {
     if (state.channels) return state.channels;
     state.channels = await rest(
@@ -259,7 +264,7 @@
     const members = Number(c.member_count || 0);
     const votes = Number(c.votes || 0);
     // «مشاهده» = کلیک یکتا (الگوی ویترینم: شمارندهٔ کلیک روی دکمهٔ مشاهده)
-    const views = clickStats[String(c.id)] || 0;
+    const views = clickCount(c.id);
     const pulse = getPulse(c);
     const pulseBadge = `<span class="pulse-badge ${pulse.cls}">${pulse.text}</span>`;
     const vtick = c.eitaa_verified
@@ -399,7 +404,7 @@
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     const members = Number(c.member_count || 0);
     const votes = Number(c.votes || 0);
-    const clicks = clickStats[String(c.id)] || 0;
+    const clicks = clickCount(c.id);
     const pulse = getPulse(c);
     const league = getLeague(votes);
     const voted = hasVoted(c.id);
