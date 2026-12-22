@@ -54,6 +54,96 @@
     return res.json();
   }
 
+  // ── بازدیدکننده و رأی — عیناً الگوی ویترینم (data.js) ──
+  // شناسهٔ رأی‌دهنده: کاربر واردشده → شناسهٔ حسابش (پایدار)؛ وگرنه شناسهٔ مرورگر.
+  function browserId() {
+    let v = null;
+    try { v = localStorage.getItem('wv_uid'); } catch (e) {}
+    if (!v) {
+      v = 'u_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      try { localStorage.setItem('wv_uid', v); } catch (e) {}
+    }
+    return v;
+  }
+  function visitorId() {
+    try {
+      const s = window.VMiniAuth.current();
+      if (s && s.user && s.user.id) return 'a' + s.user.id;
+    } catch (e) {}
+    return browserId();
+  }
+  const MY_VOTES_KEY = 'mv_votes';
+  function loadMyVotes() {
+    try { return JSON.parse(localStorage.getItem(MY_VOTES_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function saveMyVotes(list) {
+    try { localStorage.setItem(MY_VOTES_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function todayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function hasVoted(id) {
+    return loadMyVotes().some((v) => String(v.channel_id) === String(id));
+  }
+  function remainingVotes() {
+    return Math.max(0, 3 - loadMyVotes().filter((v) => v.date === todayKey()).length);
+  }
+  // تنها مسیر ثبت رأی: تابع اتمیک cast_vote در دیتابیس (سقف ۳ در روز +
+  // یک رأی برای هر کانال در کل زمان + قفل تراکنشی). آرگومان‌ها رشته می‌روند
+  // (درس ویترینم: عدد JSON با bigint تطبیق نمی‌کرد و 42883 می‌داد).
+  async function castVote(channelId) {
+    if (hasVoted(channelId)) return { ok: false, reason: 'already' };
+    if (remainingVotes() <= 0) return { ok: false, reason: 'no-votes' };
+    const visitor = visitorId();
+    try {
+      const res = await fetch(`${CFG.API_URL}/rpc/cast_vote`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_channel_id: String(channelId), p_visitor: visitor }),
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(text || ('HTTP ' + res.status));
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) {}
+      const newCount = Array.isArray(data)
+        ? Number((data[0] && (data[0].cast_vote != null ? data[0].cast_vote : (data[0].votes != null ? data[0].votes : data[0]))) || 0)
+        : Number(data);
+      const mine = loadMyVotes();
+      mine.push({ channel_id: Number(channelId), date: todayKey() });
+      saveMyVotes(mine);
+      if (state.channels) {
+        const ch = state.channels.find((c) => String(c.id) === String(channelId));
+        if (ch) ch.votes = Number.isFinite(newCount) ? newCount : (Number(ch.votes) || 0) + 1;
+      }
+      return { ok: true };
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      if (msg.includes('vtr_daily_limit')) return { ok: false, reason: 'no-votes' };
+      if (msg.includes('vtr_already')) return { ok: false, reason: 'already' };
+      console.warn('cast_vote خطا داد:', msg);
+      return { ok: false, reason: 'error', msg: msg.slice(0, 160) };
+    }
+  }
+  // ثبت کلیک یکتا (الگوی go.html ویترینم) — بی‌صدا، با keepalive
+  function recordClick(channelId) {
+    try {
+      fetch(`${CFG.API_URL}/clicks`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify([{ channel_id: Number(channelId), visitor: visitorId() }]),
+      });
+    } catch (e) { /* بی‌صدا */ }
+  }
+  function updateVotePill() {
+    const el = $('#votePill');
+    if (!el) return;
+    const left = remainingVotes();
+    el.innerHTML = icon('heart') + ' رأی امروز: ' + faDigits(left);
+    el.classList.toggle('empty', left <= 0);
+  }
+
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
   const VIEWS = ['home', 'cats', 'register', 'needs', 'account'];
   function currentView() {
@@ -162,8 +252,9 @@
       ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
       : esc(c.avatar_char || (c.name || 'ک').slice(0, 1));
     const activity = lastActivityLabel(c.last_post_at);
+    const voted = hasVoted(c.id);
     return `
-      <a class="ch-card" href="${esc(c.link)}" target="_blank" rel="noopener">
+      <a class="ch-card" href="${esc(c.link)}" data-id="${c.id}" target="_blank" rel="noopener">
         <div class="ch-avatar" style="background:${cat.color}">${avatar}</div>
         <div class="ch-body">
           <div class="ch-name-row">
@@ -177,11 +268,25 @@
             ${activity ? `<span class="muted ch-activity">${activity}</span>` : ''}
           </div>
           <div class="ch-foot">
-            <span class="ch-votes" title="مجموع رأی">${icon('heart')} ${faDigits(votes)}</span>
+            <span class="btn--vote ${voted ? 'voted' : ''}" data-id="${c.id}" title="رأی با قلب">${icon('heart')} <span class="count">${faDigits(votes)}</span></span>
             <span class="ch-view">مشاهده کانال${views ? ' ' + faDigits(views) : ''}</span>
           </div>
         </div>
       </a>`;
+  }
+
+  // کانال منتخب خانه: بیشترین رأی (الگوی «کانال منتخب هفته» ویترینم)
+  function renderFeatured() {
+    const box = $('#featuredBox');
+    if (!box) return;
+    if (!state.channels) {
+      box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
+      loadChannels().then(() => { if (currentView() === 'home') renderFeatured(); })
+        .catch(() => { box.innerHTML = ''; });
+      return;
+    }
+    const top = [...state.channels].sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))[0];
+    box.innerHTML = top ? channelCard(top) : '<div class="empty">هنوز کانالی تأیید نشده است</div>';
   }
 
   function filteredChannels() {
@@ -258,6 +363,7 @@
 
     if (v === 'home') {
       renderSlides();
+      renderFeatured();
       renderCatChips();
       renderBusinesses();
       const prev = $('#needPreview');
@@ -273,7 +379,7 @@
         }).catch(() => { prev.innerHTML = ''; });
       }
     }
-    if (v === 'cats') { renderCatChips(); renderCats(); }
+    if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
     if (v === 'needs') { renderNeedForm(); renderNeeds(); }
     if (v === 'account') renderAccount();
   }
@@ -398,6 +504,31 @@
   document.addEventListener('click', (e) => {
     const nav = e.target.closest('.nav-item');
     if (nav) { navigate(nav.dataset.view); return; }
+    // رأی با قلب (الگوی index.html ویترینم): قبل از لینک کارت، با preventDefault
+    const voteBtn = e.target.closest('.btn--vote');
+    if (voteBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = voteBtn.dataset.id;
+      if (voteBtn.classList.contains('voted')) { toast('قبلاً به این کانال رأی دادی'); return; }
+      if (remainingVotes() <= 0) { toast('سهم رأی امروزت تمام شد. فردا برگرد!'); return; }
+      const countEl = voteBtn.querySelector('.count');
+      const prev = parseInt(String(countEl.textContent).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 10) || 0;
+      voteBtn.classList.add('voted');
+      countEl.textContent = faDigits(prev + 1);
+      castVote(id).then((result) => {
+        if (!result.ok) {
+          voteBtn.classList.remove('voted');
+          countEl.textContent = faDigits(prev);
+          if (result.reason === 'already') toast('قبلاً رأی داده بودی');
+          else if (result.reason === 'no-votes') toast('سهم امروزت تمام شد');
+          else toast('رأی ثبت نشد. دوباره تلاش کن' + (result.msg ? ' (' + result.msg + ')' : ''));
+        } else {
+          updateVotePill();
+        }
+      });
+      return;
+    }
     const chip = e.target.closest('.cat-chip');
     if (chip) {
       state.cat = chip.dataset.cat || null;
@@ -407,6 +538,8 @@
     // باز کردن کانال داخل خود ایتا (نه وب‌سایت ایتا) وقتی برنامک داخل ایتا اجرا شده
     const card = e.target.closest('a.ch-card[href]');
     if (card) {
+      // ثبت کلیک یکتا قبل از انتقال (الگوی go.html ویترینم)
+      if (card.dataset.id) recordClick(card.dataset.id);
       const W = window.Eitaa && window.Eitaa.WebApp;
       if (W && typeof W.openEitaaLink === 'function') {
         e.preventDefault();

@@ -98,6 +98,18 @@
   .ch-votes { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
   .ch-votes svg { width: 14px; height: 14px; }
   .ch-view { font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 5px 12px; border-radius: 5px; }
+  /* رأی با قلب روی کارت (الگوی ویترینم) */
+  .btn--vote { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700;
+    color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .btn--vote svg { width: 14px; height: 14px; }
+  .btn--vote:active { transform: scale(0.96); }
+  .btn--vote.voted { color: #E11D48; border-color: #FECDD3; background: #FFF1F2; }
+  /* نشان سهم رأی امروز در سرصفحهٔ دسته‌ها */
+  .vote-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700;
+    color: #E11D48; background: #FFF1F2; border: 1px solid #FECDD3; border-radius: 5px; padding: 4px 10px; }
+  .vote-pill svg { width: 13px; height: 13px; }
+  .vote-pill.empty { color: var(--muted); background: var(--surface); border-color: var(--line); }
   .chip { font-size: 11px; padding: 2px 9px; border-radius: 5px; font-weight: 600; }
   .muted { font-size: 11px; color: var(--muted); }
 
@@ -202,6 +214,10 @@
   <section id="view-home">
     <div class="slides" id="slides"></div>
     <div class="section">
+      <div class="section-head"><h2>کانال منتخب</h2><a href="#cats">همهٔ کانال‌ها</a></div>
+      <div id="featuredBox"></div>
+    </div>
+    <div class="section">
       <div class="section-head"><h2>دسته‌بندی‌ها</h2><a href="#cats">همهٔ کانال‌ها</a></div>
       <div class="cat-chips chips-home"></div>
     </div>
@@ -218,6 +234,10 @@
   <!-- دسته‌ها -->
   <section id="view-cats" hidden>
     <div class="section">
+      <div class="section-head">
+        <h2>کانال‌ها</h2>
+        <span class="vote-pill" id="votePill" title="سهم رأی امروز (۳ کانال)"></span>
+      </div>
       <div class="cat-chips" id="catChips"></div>
       <div id="catList" style="margin-top:12px"></div>
     </div>
@@ -276,8 +296,8 @@
 <div id="toast" role="status"></div>
 
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
-<script src="config.js?v=7"></script>
-<script src="auth.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="auth.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
