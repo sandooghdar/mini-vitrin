@@ -444,7 +444,10 @@
             <div class="passport__name-row">
               <h1 class="passport__name">${esc(c.name)}</h1>
             </div>
-            <div class="passport__cat">${catLabel} ${c.eitaa_verified ? `<span class="badge badge--eitaa" title="تأییدشده توسط ایتا">${icon('check')} تایید ویترینم</span>` : ''}</div>
+            <div class="passport__name-row" style="margin-top:4px">
+              <span class="passport__cat">${catLabel}</span>
+              ${c.eitaa_verified ? `<span class="badge badge--vitrine" title="تأییدشده توسط ویترین مینی">${icon('check')} تایید ویترینم</span>` : ''}
+            </div>
           </div>
         </div>
         <div class="passport__body">
@@ -565,6 +568,7 @@
       </form>`;
     $('#needCat').innerHTML = Object.entries(CFG.CATEGORIES)
       .map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
+    enhanceSelectById('needCat');
     $('#needForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = $('#needForm button[type=submit]');
@@ -689,9 +693,60 @@
 
   $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submitRegistration(); });
 
+  // ── منوی کشویی سفارشی (جایگزین منوی بومی مرورگر) ──
+  // منوی بومی <select> در اندروید با فونت سیستم رندر می‌شود و با تم سایت هماهنگ نیست؛
+  // این تابع سلکت را مخفی و یک ویجت هم‌تم با فونت وزیرمتن جای آن می‌گذارد.
+  // سلکت اصلی در DOM می‌ماند و value/فرم بدون تغییر کار می‌کند.
+  function enhanceSelect(sel) {
+    if (!sel || sel.dataset.vsel) { if (sel) syncVSelect(sel); return; }
+    sel.dataset.vsel = '1';
+    sel.classList.add('vsel-native');
+    const wrap = document.createElement('div');
+    wrap.className = 'vsel';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vsel__btn';
+    btn.setAttribute('aria-haspopup', 'listbox');
+    const menu = document.createElement('div');
+    menu.className = 'vsel__menu';
+    const label = () => { const o = sel.options[sel.selectedIndex]; return o ? o.textContent : ''; };
+    const sync = () => { btn.innerHTML = `<span>${esc(label())}</span>` + chevronSvg; };
+    const buildMenu = () => {
+      menu.innerHTML = Array.from(sel.options).map((o, i) => `
+        <button type="button" class="vsel__opt${o.value === sel.value ? ' is-sel' : ''}" data-i="${i}">
+          <span class="vsel__dot${o.value === sel.value ? ' on' : ''}"></span><span>${esc(o.textContent)}</span>
+        </button>`).join('');
+    };
+    const close = () => { wrap.classList.remove('open'); };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !wrap.classList.contains('open');
+      document.querySelectorAll('.vsel.open').forEach((w) => w.classList.remove('open'));
+      if (willOpen) { buildMenu(); wrap.classList.add('open'); }
+    });
+    menu.addEventListener('click', (e) => {
+      const b = e.target.closest('.vsel__opt');
+      if (!b) return;
+      sel.value = sel.options[Number(b.dataset.i)].value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+      close();
+    });
+    document.addEventListener('click', close);
+    sync();
+    wrap.append(btn, menu);
+    sel.after(wrap);
+    sel._vselSync = sync;
+  }
+  const chevronSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+  function syncVSelect(sel) { if (sel && sel._vselSync) sel._vselSync(); }
+  function enhanceSelectById(id) { enhanceSelect(document.getElementById(id)); }
+
   // ── شروع ──
   $('#regCat').innerHTML = Object.entries(CFG.CATEGORIES)
     .map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
+  enhanceSelectById('regType');
+  enhanceSelectById('regCat');
   renderSlides();
   renderBusinesses();
   render();

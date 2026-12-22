@@ -29,6 +29,10 @@
   .b-hidden { background:#E5E7EB; color:#374151; }
   #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1F2937; color:#fff; font-size:13px; padding:9px 16px; border-radius:5px; opacity:0; pointer-events:none; transition:.25s; }
   #toast.show { opacity:1; }
+  /* جعبهٔ خطای ماندگار — تا وقتی کاربر لمسش نکرده ناپدید نمی‌شود */
+  #errbox { display:none; margin-bottom:12px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C;
+    padding:12px 14px; border-radius:var(--radius, 5px); font-size:13px; line-height:1.9; cursor:pointer; }
+  #errbox b { display:block; font-weight:800; margin-bottom:2px; }
   .tabs { display:flex; gap:8px; margin-bottom:12px; }
   .tabs button { flex:1; background:#fff; border:1px solid var(--line); }
   .tabs button.active { background:var(--primary); color:#fff; border-color:var(--primary); }
@@ -54,6 +58,7 @@
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
     <button class="btn-g" id="logoutBtn">خروج</button>
   </div>
+  <div id="errbox" role="alert"><b>خطا</b><span></span></div>
   <div id="list"></div>
 </div>
 
@@ -70,6 +75,9 @@
   let tab = 'subs';
 
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); }
+  // خطاها ماندگارند: تا وقتی کاربر جعبه را لمس نکرده می‌مانند تا بتوان خواند و کپی کرد
+  function errBox(m) { const b = $('#errbox'); b.querySelector('span').textContent = m + ' — برای بستن لمس کن'; b.style.display = 'block'; }
+  $('#errbox').onclick = () => { $('#errbox').style.display = 'none'; };
 
   async function api(action, extra) {
     const res = await fetch(CFG.AUTH_FUNCTION_URL.replace('/auth-otp', '/admin'), {
@@ -87,6 +95,9 @@
 
   const kindLabel = { channel:'کانال', group:'گروه', business:'کسب‌وکار', product:'محصول' };
   const catLabel = (k) => (CFG.CATEGORIES[k] || {}).label || k;
+  // هیچ واژهٔ انگلیسی در پنل نباید دیده شود — وضعیت‌ها همیشه فارسی
+  const statusLabel = { pending:'در انتظار تأیید', approved:'تأییدشده', rejected:'ردشده', closed:'بسته', open:'باز', hidden:'مخفی' };
+  const statusFa = (s) => statusLabel[s] || s;
 
   function subRow(r) {
     return `<div class="card">
@@ -94,7 +105,7 @@
       <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · ${esc(r.link)}</div>
       ${r.description ? `<div class="meta">${esc(r.description)}</div>` : ''}
       <div class="row">
-        <span class="badge b-${esc(r.status)}">${esc(r.status)}</span>
+        <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         ${r.status === 'pending' ? `
           <button class="btn-p" data-act="approve" data-id="${r.id}">تأیید</button>
           <button class="btn-d" data-act="reject" data-id="${r.id}">رد</button>
@@ -107,7 +118,7 @@
       <div class="name">${esc(r.name)}</div>
       <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · ${fa(r.votes || 0)} رأی · ${esc(r.link)}</div>
       <div class="row">
-        <span class="badge b-${esc(r.status)}">${esc(r.status)}</span>
+        <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         <button class="btn-g" data-act="chToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'approved' ? 'پنهان' : 'نمایش'}</button>
         <button class="btn-d" data-act="chDel" data-id="${r.id}">حذف</button>
       </div>
@@ -119,7 +130,7 @@
       <div class="meta">${catLabel(r.category)} ${r.location ? '· 📍 ' + esc(r.location) : ''} ${r.creator_user_id ? '· سازنده: ' + fa(r.creator_user_id) : ''}</div>
       ${r.description ? `<div class="meta">${esc(r.description)}</div>` : ''}
       <div class="row">
-        <span class="badge b-${esc(r.status)}">${esc(r.status)}</span>
+        <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         <button class="btn-g" data-act="needToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'open' ? 'بستن' : 'بازکردن'}</button>
         <button class="btn-d" data-act="needDel" data-id="${r.id}">حذف</button>
       </div>
@@ -157,7 +168,7 @@
       if (act === 'needDel') { if (!confirm('نیاز حذف شود؟')) { b.disabled = false; return; } await api('deleteNeed', { id }); }
       toast('انجام شد');
       load();
-    } catch (err) { toast(err.message); b.disabled = false; }
+    } catch (err) { errBox(err.message); b.disabled = false; }
   });
 
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
@@ -168,7 +179,7 @@
 
   $('#loginBtn').onclick = async () => {
     localStorage.setItem(LS, $('#pw').value.trim());
-    try { await api('stats'); showPanel(); } catch (e) { toast(e.message); }
+    try { await api('stats'); showPanel(); } catch (e) { errBox(e.message); }
   };
   $('#refreshBtn').onclick = load;
   $('#logoutBtn').onclick = () => { localStorage.removeItem(LS); showLogin(); };
