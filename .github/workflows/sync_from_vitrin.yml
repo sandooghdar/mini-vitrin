@@ -1,0 +1,20 @@
+# همگام‌سازی یک‌بارهٔ داده‌ها از ویترینم به مینی — با اجرای دستی (workflow_dispatch)
+# هر دو کلید Anon عمومی‌اند (در فرانت هر دو سایت هستند)؛ هیچ رمزی اینجا نیست.
+name: sync_from_vitrin
+on:
+  workflow_dispatch: null
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: کپی کانال‌ها و نیازهای ویترینم به مینی
+        env:
+          VITRIN_URL: https://h7vdv9we9nv5u1bnhw5g.baas.arianet.app/rest/v1
+          VITRIN_ANON_KEY: eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfMGZjMDE1ZmEwZDQzZmQxOCIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTI3MTkyMzcsImlhdCI6MTc5NzM1OTIzNywiaXNzIjoiaHR0cHM6Ly9oN3Zkdjl3ZTludjV1MWJuaHc1Zy5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJoN3Zkdjl3ZTludjV1MWJuaHc1ZyIsInJvbGUiOiJhbm9uIn0.XyPF_vC25rTIpsD7-oCtdl8AFEBAUaFB7Fglc7PLCzrd_1T38Ml7x0It0YPMx3lHd79f1GIgd0m_5S0ECzSBSA
+          ARIANET_URL: https://yxmtq3caijh0fao8kfiu.baas.arianet.app/rest/v1
+          ARIANET_ANON_KEY: eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZjg3ZmFhNjcxOTUyNGFiMSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMyMjY0MTgsImlhdCI6MTc5Nzg2NjQxOCwiaXNzIjoiaHR0cHM6Ly95eG10cTNjYWlqaDBmYW84a2ZpdS5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJ5eG10cTNjYWlqaDBmYW84a2ZpdSIsInJvbGUiOiJhbm9uIn0.6wkxMvIONQbHGA0q8PoZzbG5wYr-_hCfDoiCs3NzClNuA8fUFXESAK97sXP2Y_rLby_Q8ltFVn5qJw0xXfE4fQ
+        run: python sync_from_vitrin.py
