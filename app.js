@@ -282,6 +282,15 @@
   // گروه‌ها هم عین کانال‌ها چیپ نبض می‌گیرند (خواستهٔ کاربر) — دادهٔ پست
   // از نبض می‌آید؛ اگر هنوز لینک عمومی گروه ثبت نشده باشد «نبض نامشخص» است
   function getPulse(c) {
+    // پست گروه‌های بدون نام کاربری در وب ایتا عمومی نیست؛ نبض گروه = روند اعضا
+    if (c.kind === 'group' && !c.last_post_at) {
+      const prev = c.member_count_prev;
+      const now = Number(c.member_count) || 0;
+      if (!prev || !now) return { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+      if (now > Number(prev)) return { text: 'فعال', cls: 'pulse-active' };
+      if (now === Number(prev)) return { text: 'ثابت', cls: 'pulse-unknown' };
+      return { text: 'کاهش اعضا', cls: 'pulse-stagnant' };
+    }
     const hasData = c.last_post_at || Number(c.views_avg || 0) > 0;
     if (!hasData) {
       return { text: 'نبض نامشخص', cls: 'pulse-unknown' };

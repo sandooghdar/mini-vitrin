@@ -331,6 +331,9 @@ def main():
                 payload = {}
                 if members:
                     payload["member_count"] = members
+                    # روند اعضا برای چیپ نبض گروه‌ها
+                    if ch.get("member_count") is not None and int(ch["member_count"]) != int(members):
+                        payload["member_count_prev"] = int(ch["member_count"])
                 if avatar:
                     payload["avatar_url"] = avatar
                 if bio:
@@ -464,6 +467,13 @@ def main():
             "member_count": member_count,
             "last_post_at": last_post_at,
         }
+        # روند اعضا (برای چیپ نبض گروه‌ها): اگر شمار اعضا تغییر کرد، مقدار قبلی ثبت شود
+        if (
+            member_count is not None
+            and ch.get("member_count") is not None
+            and int(ch["member_count"]) != int(member_count)
+        ):
+            payload["member_count_prev"] = int(ch["member_count"])
         if info_name:
             payload["name"] = info_name
         if info_desc:
