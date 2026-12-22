@@ -21,6 +21,8 @@
     local:         '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
     store:         '<svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5v9.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9.5M4 9.5h16M9.5 20v-5h5v5"/></svg>',
     pin:           '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
+    clock:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+    chat:          '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
     user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
     heart:         '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
@@ -145,7 +147,7 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel'];
+  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel', 'need'];
   function currentView() {
     const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
@@ -153,6 +155,10 @@
   function currentChannelId() {
     const parts = (location.hash || '').slice(1).split('/');
     return parts[0] === 'channel' && parts[1] ? parts[1] : null;
+  }
+  function currentNeedId() {
+    const parts = (location.hash || '').slice(1).split('/');
+    return parts[0] === 'need' && parts[1] ? parts[1] : null;
   }
   function navigate(v) {
     if (currentView() === v.split('/')[0]) { render(); return; }
@@ -167,7 +173,7 @@
   }
 
   // ── داده‌ها (کش در حافظهٔ صفحه؛ هیچ تایمر یا واکشی خودکار) ──
-  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null };
+  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null, needCat: null, needQ: '', answerCounts: null };
 
   // کلیک یکتا (الگوی ویترینم): از تابع channel_click_stats در دیتابیس
   async function loadClickStats() {
@@ -221,7 +227,17 @@
       'needs?select=id,title,description,category,location,created_at' +
       '&status=eq.open&order=created_at.desc&limit=30'
     );
+    await loadAnswerCounts();
     return state.needs;
+  }
+  // شمارندهٔ پاسخ هر نیاز (مثل ویترینم: «N پاسخ» روی کارت)
+  async function loadAnswerCounts() {
+    try {
+      const rows = await rest('need_answers?select=need_id&limit=1000');
+      const m = {};
+      (rows || []).forEach((r) => { m[r.need_id] = (m[r.need_id] || 0) + 1; });
+      state.answerCounts = m;
+    } catch (e) { state.answerCounts = state.answerCounts || {}; }
   }
   // اسلایدها و کسب‌وکارها از دیتابیس؛ در خطا یا خالی‌بودن، پشتیبان ثابت config.js
   async function loadSlides() {
@@ -371,16 +387,71 @@
 
   function needCard(n) {
     const cat = CFG.CATEGORIES[n.category] || { label: 'سایر', color: '#6B7280' };
+    const cnt = (state.answerCounts || {})[n.id] || 0;
+    const answersBadge = cnt > 0
+      ? `<span class="need-card__answers has">${icon('chat')} ${faDigits(cnt)} پاسخ</span>`
+      : '<span class="need-card__answers">هنوز پاسخی نیست</span>';
     return `
-      <div class="need-card" data-cat="${esc(n.category || '')}">
-        <div class="need-title">${esc(n.title)}</div>
-        ${n.description ? `<div class="need-desc">${esc(n.description.slice(0, 90))}</div>` : ''}
-        <div class="need-meta">
-          <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${cat.label}</span>
-          ${n.location ? `<span class="muted">${icon("pin")} ${esc(n.location)}</span>` : ''}
-          <span class="muted">${when(n.created_at)}</span>
+      <article class="need-card" data-cat="${esc(n.category || 'news')}">
+        <div class="need-card__top">
+          <h3 class="need-card__title">${esc(n.title)}</h3>
+          <span class="need-card__cat">${esc(cat.label)}</span>
         </div>
+        ${(n.description || '').trim() ? `<p class="need-card__desc">${esc(n.description.trim())}</p>` : ''}
+        <div class="need-card__meta">
+          ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
+          <span>${icon('clock')} ${when(n.created_at)}</span>
+        </div>
+        <div class="need-card__foot">
+          ${answersBadge}
+          <a class="need-card__go" href="#need/${n.id}">مشاهده نیاز ←</a>
+        </div>
+      </article>`;
+  }
+
+  // ── جزئیات نیاز (الگوی need.html ویترینم): نیاز کامل + پاسخ‌هایش ──
+  async function renderNeedDetail(id) {
+    const box = $('#needDetailBox');
+    if (!id) { box.innerHTML = '<div class="empty">نیاز پیدا نشد</div>'; return; }
+    let n = (state.needs || []).find((x) => String(x.id) === String(id));
+    if (!n) {
+      box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
+      try {
+        n = (await rest(`needs?select=id,title,description,category,location,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
+      } catch (e) { /* در خطا، پایین پیام می‌آید */ }
+      if (!n) { box.innerHTML = '<div class="empty">نیاز پیدا نشد</div>'; return; }
+    }
+    const cat = CFG.CATEGORIES[n.category] || { label: 'سایر', color: '#6B7280' };
+    box.innerHTML = `
+      <article class="need-card" data-cat="${esc(n.category || 'news')}">
+        <div class="need-card__top">
+          <h3 class="need-card__title">${esc(n.title)}</h3>
+          <span class="need-card__cat">${esc(cat.label)}</span>
+        </div>
+        ${(n.description || '').trim() ? `<p class="need-card__desc" style="-webkit-line-clamp:unset">${esc(n.description.trim())}</p>` : ''}
+        <div class="need-card__meta">
+          ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
+          <span>${icon('clock')} ${when(n.created_at)}</span>
+        </div>
+      </article>
+      <div class="need-answers">
+        <h3>پاسخ‌ها</h3>
+        <div id="answersBox"><div class="loading">در حال بارگذاری…</div></div>
       </div>`;
+    try {
+      const rows = await rest(
+        `need_answers?select=id,message,visitor,created_at&need_id=eq.${encodeURIComponent(id)}&order=id.asc&limit=100`
+      );
+      $('#answersBox').innerHTML = (rows || []).length
+        ? rows.map((a) => `
+            <div class="answer-item">
+              <div class="answer-item__head"><span>${esc(a.visitor || 'کاربر ایتا')}</span><span>${when(a.created_at)}</span></div>
+              <div class="answer-item__msg">${esc(a.message)}</div>
+            </div>`).join('')
+        : '<div class="empty">هنوز پاسخی ثبت نشده است</div>';
+    } catch (e) {
+      $('#answersBox').innerHTML = '<div class="empty">دریافت پاسخ‌ها ناموفق بود</div>';
+    }
   }
 
   async function renderNeeds() {
@@ -389,9 +460,26 @@
       box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
       try { await loadNeeds(); } catch (e) { box.innerHTML = '<div class="empty">دریافت نیازها ناموفق بود</div>'; return; }
     }
-    box.innerHTML = state.needs.length
-      ? state.needs.map(needCard).join('')
-      : '<div class="empty">هنوز نیازی ثبت نشده است</div>';
+    const q = (state.needQ || '').trim();
+    const list = (state.needs || []).filter((n) =>
+      (!state.needCat || n.category === state.needCat) &&
+      (!q || (n.title || '').includes(q) || (n.description || '').includes(q))
+    );
+    box.innerHTML = list.length
+      ? list.map(needCard).join('')
+      : (state.needs.length ? '<div class="empty">نیازی با این فیلتر پیدا نشد</div>' : '<div class="empty">هنوز نیازی ثبت نشده است</div>');
+  }
+
+  // چیپ‌های دستهٔ بازار نیاز (عین چیپ‌های ویترینم، فیلتر مستقل از صفحهٔ ویترین)
+  function renderNeedChips() {
+    const el = $('#needChips');
+    if (!el) return;
+    el.innerHTML =
+      `<button class="cat-chip ${!state.needCat ? 'active' : ''}" data-needcat="">همه</button>` +
+      Object.entries(CFG.CATEGORIES).map(([k, c]) =>
+        `<button class="cat-chip ${state.needCat === k ? 'active' : ''}" data-needcat="${k}"
+           style="${state.needCat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
+      ).join('');
   }
 
   // ── رندر کلی بر اساس نمای فعلی ──
@@ -500,9 +588,10 @@
       }
     }
     if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
-    if (v === 'needs') { renderNeedForm(); renderNeeds(); }
+    if (v === 'needs') { renderNeedForm(); renderNeedChips(); renderNeeds(); }
     if (v === 'account') renderAccount();
     if (v === 'channel') { loadClickStats().then(renderPassport); }
+    if (v === 'need') renderNeedDetail(currentNeedId());
   }
 
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده ──
@@ -690,6 +779,24 @@
     state.q = e.target.value;
     if (currentView() !== 'cats') navigate('cats');
     else renderCats();
+  });
+
+  // ── بازار نیاز: دکمهٔ «+ نیاز را بگو»، جستجو و چیپ‌های دسته (الگوی ویترینم) ──
+  $('#newNeedBtn').addEventListener('click', () => {
+    const box = $('#needFormBox');
+    box.hidden = !box.hidden;
+    if (!box.hidden) { renderNeedForm(); box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  });
+  $('#needSearch').addEventListener('input', (e) => {
+    state.needQ = e.target.value;
+    renderNeeds();
+  });
+  $('#needChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-needcat]');
+    if (!chip) return;
+    state.needCat = chip.dataset.needcat || null;
+    renderNeedChips();
+    renderNeeds();
   });
 
   $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submitRegistration(); });

@@ -143,9 +143,34 @@
   .need-card[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: #F5F3FF; --cat-border: rgba(139,92,246,0.22); }
   .need-card[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: #F3F4F6;          --cat-border: rgba(107,114,128,0.22); }
   .need-card[data-cat="local"]         { --cat-color: #0F766E; --cat-tint: #F0FDFA;         --cat-border: rgba(15,118,110,0.22); }
-  .need-title { font-size: 14px; font-weight: 700; }
-  .need-desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.7; }
-  .need-meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .need-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .need-card__title { font-size: 14px; font-weight: 700; margin: 0; }
+  .need-card__cat { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 5px; color: #fff; background: var(--cat-color, #6B7280); flex-shrink: 0; }
+  .need-card__desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .need-card__meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .need-card__meta span { display: inline-flex; align-items: center; gap: 3px; }
+  .need-card__meta svg { width: 12px; height: 12px; }
+  .need-card__meta svg, .need-card__answers svg {
+    stroke: currentColor; fill: none; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .need-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+  .need-card__answers { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .need-card__answers svg { width: 13px; height: 13px; }
+  .need-card__answers.has { color: #16A34A; font-weight: 600; }
+  .need-card__go { background: var(--cat-color, var(--ink)); color: #fff; padding: 6px 12px; border-radius: 5px; font-size: 12px; font-weight: 600; text-decoration: none; }
+  /* جزئیات نیاز (الگوی need.html ویترینم) */
+  .need-answers { margin-top: 14px; }
+  .need-answers h3 { font-size: 14px; margin: 0 0 8px; }
+  .answer-item { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; margin-bottom: 8px; }
+  .answer-item__head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .answer-item__msg { font-size: 13px; line-height: 1.8; }
+  /* هدر بازار نیاز (الگوی needs.html ویترینم) */
+  .needs-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .needs-head h2 { margin: 0; }
+  .btn-new-need { background: #F97316; color: #fff; border: none; border-radius: 5px; padding: 8px 14px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+  .btn-new-need:active { opacity: .85; }
+  #view-needs .search { margin-bottom: 10px; }
 
   /* ── پاسپورت کانال (الگوی channel.html ویترینم) ── */
   .back-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); margin-bottom: 12px; text-decoration: none; }
@@ -366,11 +391,15 @@
   <!-- بازار نیاز -->
   <section id="view-needs" hidden>
     <div class="section">
-      <div class="section-head"><h2>ثبت نیاز جدید</h2></div>
-      <div id="needFormBox"></div>
-    </div>
-    <div class="section">
-      <div class="section-head"><h2>نیازهای باز</h2></div>
+      <div class="needs-head">
+        <h2>بازار نیاز</h2>
+        <button class="btn-new-need" id="newNeedBtn">+ نیاز را بگو</button>
+      </div>
+      <div id="needFormBox" hidden></div>
+      <div class="search">
+        <input id="needSearch" type="search" placeholder="جستجو در نیازها..." autocomplete="off">
+      </div>
+      <div class="cat-chips" id="needChips"></div>
       <div id="needList"></div>
     </div>
   </section>
@@ -383,6 +412,12 @@
     <div class="section">
       <a class="back-link" href="#cats">← بازگشت به ویترین</a>
       <div id="passportBox"></div>
+    </div>
+  </section>
+  <section id="view-need" hidden>
+    <div class="section">
+      <a class="back-link" href="#needs">← بازگشت به نیازها</a>
+      <div id="needDetailBox"></div>
     </div>
   </section>
 </div>
@@ -401,6 +436,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=10"></script>
 <script src="auth.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
