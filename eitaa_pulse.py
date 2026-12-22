@@ -169,6 +169,16 @@ def members_from_html(html):
     return to_int(m.group(1)) if m else None
 
 
+def avatar_from_html(html):
+    """آدرس لوگو از HTML صفحهٔ ایتا (og:image یا تصویر پروفایل)."""
+    m = (
+        re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', html, re.I)
+        or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', html, re.I)
+        or re.search(r'tgme_page_photo_image[^>]*src=["\']([^"\']+)["\']', html)
+    )
+    return m.group(1) if m else None
+
+
 def extract_last_post_time(html):
     """زمان آخرین پست از HTML صفحهٔ وب کانال (تگ time با صفت datetime)."""
     candidates = []
@@ -272,12 +282,20 @@ def main():
             try:
                 gj = fetch_page_html(f"joinchat/{jhash}")
                 members = members_from_html(gj) if gj else None
+                avatar = avatar_from_html(gj) if gj else None
+                payload = {}
                 if members:
-                    patch_channel(ch["id"], {"member_count": members})
+                    payload["member_count"] = members
+                if avatar:
+                    payload["avatar_url"] = avatar
+                if payload:
+                    patch_channel(ch["id"], payload)
                     updated += 1
-                    print(f"   ✓ اعضا: {members}", flush=True)
+                    if members:
+                        print(f"   ✓ اعضا: {members}", flush=True)
+                    print(f"   ✓ لوگو: {'ثبت شد' if avatar else 'در صفحه نبود'}", flush=True)
                 else:
-                    print("   ℹ شمار اعضا در صفحهٔ پیوستن پیدا نشد؛ بدون تغییر.", flush=True)
+                    print("   ℹ شمار اعضا و لوگو در صفحهٔ پیوستن پیدا نشد؛ بدون تغییر.", flush=True)
             except Exception as e:
                 print(f"   ⚠ خطا در نبض گروه: {e}", flush=True)
             continue

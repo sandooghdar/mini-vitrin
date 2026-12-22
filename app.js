@@ -279,9 +279,14 @@
   }
 
   // وضعیت نبض زنده مثل ویترینم: پرمخاطب / فعال / راکد / نبض نامشخص
+  // گروه خصوصی دادهٔ پست ندارد؛ نشان خنثی «گروه» می‌گیرد نه «نبض نامشخص»
   function getPulse(c) {
     const hasData = c.last_post_at || Number(c.views_avg || 0) > 0;
-    if (!hasData) return { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+    if (!hasData) {
+      return c.kind === 'group'
+        ? { text: 'گروه', cls: 'pulse-unknown' }
+        : { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+    }
     const last = c.last_post_at ? new Date(c.last_post_at) : null;
     const days = last ? (Date.now() - last.getTime()) / 86400000 : 999;
     if (days > 7) return { text: 'راکد', cls: 'pulse-stagnant' };
@@ -904,14 +909,7 @@
   });
 
   // ── زنگولهٔ اعلان‌ها (الگوی notify.js ویترینم؛ همه با REST، صفر invocation) ──
-  const BELL_KEY = 'mini_bell_v1';
-  function bellCache() {
-    try {
-      const c = JSON.parse(localStorage.getItem(BELL_KEY) || 'null');
-      if (c && Date.now() - c.t < 10 * 60 * 1000) return c.items;
-    } catch (e) {}
-    return null;
-  }
+  // بدون کش: هر بار خواندن تازه از REST (رایگان) تا اعلان تازه فوراً دیده شود
   async function fetchNotifications() {
     const s = window.VMiniAuth.current();
     if (s) return (await restPost('rpc/my_notifications', { p_token: s.token })) || [];
@@ -920,8 +918,7 @@
   async function refreshBell() {
     const badge = $('#bellBadge');
     try {
-      let items = bellCache();
-      if (!items) { items = await fetchNotifications(); try { localStorage.setItem(BELL_KEY, JSON.stringify({ t: Date.now(), items })); } catch (e) {} }
+      const items = await fetchNotifications();
       const unread = items.filter((n) => n.unread !== false).length;
       badge.hidden = unread === 0;
       badge.textContent = faDigits(unread);
@@ -945,7 +942,6 @@
       const items = await fetchNotifications();
       renderBellList(items);
       $('#bellBadge').hidden = true;
-      try { localStorage.setItem(BELL_KEY, JSON.stringify({ t: Date.now(), items })); } catch (e) {}
       // خوانده‌شده‌ها (فقط برای کاربر واردشده؛ RPC امن)
       const s = window.VMiniAuth.current();
       const unreadIds = items.filter((n) => n.unread).map((n) => n.id);
