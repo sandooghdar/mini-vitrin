@@ -205,7 +205,9 @@
   .form-card input:focus, .form-card textarea:focus { border-color: var(--primary); background: #fff; }
   .form-card textarea { resize: vertical; min-height: 70px; }
   /* منوی کشویی سفارشی — جایگزین منوی بومی مرورگر (فونت و تم سایت) */
-  .vsel-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  /* display:none — نه absolute؛ چون .form-card select{width:100%} قوی‌تر است و
+     سلکتِ مخفیِ پهنای کامل ۳۳px از صفحه بیرون می‌زد و اسکرول افقی می‌ساخت */
+  .vsel-native { display: none; }
   .vsel { position: relative; width: 100%; }
   .vsel__btn {
     width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;

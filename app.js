@@ -435,7 +435,8 @@
     const avatar = (c.avatar_url || '').trim()
       ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
       : esc(c.avatar_char || (c.name || 'ک').slice(0, 1));
-    const catLabel = `${icon(cat.icon)} ${cat.label}${kindLabel ? ' · ' + kindLabel : ''}`;
+    // عین ویترینم: فقط برچسب دسته، بدون آیکون (SVG بی‌مقیاس هدر را می‌شکست)
+    const catLabel = cat.label;
     box.innerHTML = `
       <div class="passport" data-cat="${esc(c.category || '')}">
         <div class="passport__top">
