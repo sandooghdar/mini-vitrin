@@ -188,11 +188,32 @@
   async function loadChannels() {
     if (state.channels) return state.channels;
     state.channels = await rest(
-      'channels?select=id,name,kind,category,link,description,avatar_char,avatar_url,eitaa_verified,member_count,votes,views_avg,last_post_at' +
+      'channels?select=id,name,kind,category,link,description,avatar_char,avatar_url,eitaa_verified,member_count,votes,views_avg,last_post_at,created_at' +
       '&status=eq.approved&order=votes.desc&limit=60'
     );
     loadClickStats();
+    computeScores(state.channels);
     return state.channels;
+  }
+
+  // امتیاز ویترینم ۰ تا ۱۰۰ — عین فرمول channel.html ویترینم:
+  // ۴۰ رأی (نسبی) + ۳۰ کلیک یکتا (نسبی) + ۲۰ تازگی آخرین پست + ۱۰ تأیید
+  function computeScores(channels) {
+    const maxVotes = Math.max(1, ...channels.map((c) => Number(c.votes || 0)));
+    const maxClicks = Math.max(1, ...channels.map((c) => clickCount(c.id)));
+    const now = Date.now();
+    for (const c of channels) {
+      const votesPart = 40 * (Number(c.votes || 0) / maxVotes);
+      const clicksPart = 30 * (clickCount(c.id) / maxClicks);
+      let freshPart = 0;
+      if (c.last_post_at) {
+        const days = (now - new Date(c.last_post_at).getTime()) / 86400000;
+        freshPart = Math.max(0, Math.min(20, 20 * (1 - days / 30)));
+      }
+      const verifiedPart = c.status === 'approved' ? 10 : 0;
+      c.score = Math.round(votesPart + clicksPart + freshPart + verifiedPart);
+    }
+    return channels;
   }
   async function loadNeeds() {
     if (state.needs) return state.needs;
@@ -380,12 +401,15 @@
       return new Date(iso).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
     } catch (e) { return ''; }
   }
-  function getLeague(votes) {
-    votes = Number(votes) || 0;
-    if (votes >= 100) return { text: 'سپیدار', cls: 'league-diamond' };
-    if (votes >= 50) return { text: 'استوار', cls: 'league-gold' };
-    if (votes >= 15) return { text: 'نقره‌ای', cls: 'league-silver' };
-    return { text: 'نوپا', cls: 'league-bronze' };
+  // لیگ — عین channel.html ویترینم: بر پایهٔ عضو واقعی، با fallback رأی
+  function getLeague(c) {
+    const members = Number(c.member_count || 0);
+    const votes = Number(c.votes || 0);
+    const base = members > 0 ? members : votes;
+    if (base >= 10000) return { text: 'الماس' };
+    if (base >= 1000) return { text: 'سپیدار' };
+    if (base >= 100) return { text: 'استوار' };
+    return { text: 'نوپا' };
   }
   function renderPassport() {
     const box = $('#passportBox');
@@ -406,7 +430,7 @@
     const votes = Number(c.votes || 0);
     const clicks = clickCount(c.id);
     const pulse = getPulse(c);
-    const league = getLeague(votes);
+    const league = getLeague(c);
     const voted = hasVoted(c.id);
     const avatar = (c.avatar_url || '').trim()
       ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
@@ -419,19 +443,19 @@
           <div class="passport__id">
             <div class="passport__name-row">
               <h1 class="passport__name">${esc(c.name)}</h1>
-              ${c.eitaa_verified ? `<span class="badge badge--eitaa" title="تأییدشده توسط ایتا">${icon('check')} ایتا</span>` : ''}
-              ${league ? `<span class="badge badge--pending">${league.text}</span>` : ''}
             </div>
-            <div class="passport__cat">${catLabel}</div>
+            <div class="passport__cat">${catLabel} ${c.eitaa_verified ? `<span class="badge badge--eitaa" title="تأییدشده توسط ایتا">${icon('check')} تایید ویترینم</span>` : ''}</div>
           </div>
         </div>
         <div class="passport__body">
           ${(c.description || '').trim() ? `<p class="passport__desc">${esc(c.description.trim())}</p>` : ''}
           <div class="stats">
             <div class="stat"><b>${faDigits(members)}</b><span>عضو واقعی</span></div>
-            <div class="stat"><b>${faDigits(votes)}</b><span>رأی با قلب</span></div>
-            <div class="stat"><b>${faDigits(clicks)}</b><span>کلیک یکتا (مشاهده)</span></div>
-            <div class="stat"><b>${pulse.text}</b><span>وضعیت فعالیت</span></div>
+            <div class="stat"><b>${faDigits(votes)}</b><span>رأی</span></div>
+            <div class="stat"><b>${faDigits(clicks)}</b><span>کلیک یکتا</span></div>
+            <div class="stat"><b>${faDigits(c.score || 0)}</b><span>امتیاز ویترینم</span></div>
+            <div class="stat"><b>${league.text}</b><span>لیگ</span></div>
+            <div class="stat"><b class="pulse-badge ${pulse.cls}">${pulse.text}</b><span>وضعیت فعالیت</span></div>
             ${c.last_post_at ? `<div class="stat stat--wide"><b>${lastActivityLabel(c.last_post_at).replace('آخرین فعالیت: ', '')}</b><span>آخرین پست</span></div>` : ''}
             ${c.created_at ? `<div class="stat stat--wide"><b>${faDate(c.created_at)}</b><span>عضویت در ویترین مینی</span></div>` : ''}
           </div>
