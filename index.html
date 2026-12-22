@@ -77,6 +77,18 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .dot--on { background: #16A34A; }
   .dot--off { background: #D1D5DB; }
+  /* لوگوی واقعی کانال داخل همان جایگاه آواتار */
+  .ch-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px; display: block; }
+  /* نشان نبض زنده مثل ویترینم: پرمخاطب / فعال / راکد / نامشخص */
+  .pulse-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 5px; flex-shrink: 0; }
+  .pulse-hot { background: #FEE2E2; color: #B91C1C; }
+  .pulse-active { background: #DCFCE7; color: #15803D; }
+  .pulse-stagnant { background: #E5E7EB; color: #6B7280; }
+  .pulse-unknown { background: #F3F4F6; color: #9CA3AF; }
+  /* تیک تأیید ایتا */
+  .vtick { display: inline-flex; align-items: center; color: #2563EB; flex-shrink: 0; }
+  .vtick svg { width: 13px; height: 13px; stroke-width: 3; }
+  .ch-activity { font-size: 11px; }
   .ch-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.7; }
   .ch-meta { display: flex; gap: 10px; align-items: center; margin-top: 7px; }
   .ch-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -261,8 +273,8 @@
 <div id="toast" role="status"></div>
 
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
-<script src="config.js?v=5"></script>
-<script src="auth.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="auth.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

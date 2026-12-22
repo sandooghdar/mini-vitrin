@@ -1,15 +1,19 @@
-"""نبض زندهٔ ویترین مینی: خواندن تعداد اعضای واقعی هر کانال تأییدشده از ایتا
-و ثبت آن در جدول channels آریانت. با گیت‌هاب اکشنز اجرا می‌شود.
+"""نبض زندهٔ ویترین مینی: خواندن دادهٔ واقعی هر کانال تأییدشده از ایتا و
+ثبت آن در جدول channels آریانت. با گیت‌هاب اکشنز اجرا می‌شود.
 
-سبک‌شده از eitaa_pulse.py پروژهٔ اصلی (vitrin): جدول مینی فقط member_count
-دارد (ستون‌های last_post_at و verify_code در مینی نیست)، پس فقط اعضا
-به‌روزرسانی می‌شود. تعداد اعضا از Eitaa.get_info می‌آید؛ اگر خطا داد،
-fallback از HTML صفحهٔ وب کانال."""
+هم‌تراز با eitaa_pulse.py پروژهٔ اصلی (vitrin) — برای هر کانال:
+  member_count (اعضای واقعی)، last_post_at (زمان آخرین پست)،
+  name و description (نام و بیوگرافی واقعی)، eitaa_verified (تیک ایتا)،
+  avatar_url (لوگوی واقعی).
+منابع: Eitaa.get_info + HTML صفحهٔ وب کانال (fallback و زمان آخرین پست).
+
+ستون‌های نوشتنی با کلید عمومی در مایگریشن rls_write_policies مجاز شده‌اند."""
 
 import os
 import re
 import socket
 import time
+from datetime import datetime, timezone
 
 import requests
 from eitaa import Eitaa
@@ -39,6 +43,8 @@ WEB_HEADERS = {
 
 FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫،", "01234567890123456789..")
 
+GENERIC_DESC = "پیام‌رسان ایرانی ایتا"  # توضیح عمومی سایت؛ بیوگرافی واقعی نیست
+
 
 def to_int(value):
     """«۴۳»، «43»، «1.3هزار»، «1.2K» و «۲ میلیون» را عدد می‌کند."""
@@ -59,6 +65,25 @@ def to_int(value):
     return int(n)
 
 
+def parse_time(value):
+    """تبدیل زمان برگشتی ایتا به datetime با منطقه زمانی UTC"""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        ts = value / 1000 if value > 1e12 else value
+        return datetime.fromtimestamp(ts, tz=timezone.utc)
+    s = str(value).translate(FA_DIGITS).strip()
+    if s.isdigit():
+        ts = int(s)
+        if ts > 1e12:
+            ts = ts / 1000
+        return datetime.fromtimestamp(ts, tz=timezone.utc)
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
 def extract_username(link):
     """آدرس ایتا (https://eitaa.com/username یا @username) → username"""
     if not link:
@@ -71,23 +96,56 @@ def extract_username(link):
     return m.group(1) if m else None
 
 
+def request_with_retry(method, url, retries=4, backoff=5, timeout=(10, 45), headers=None, **kwargs):
+    """ارسال درخواست با تلاش مجدد در خطای موقت شبکه یا 5xx (الگوی پروژهٔ اصلی)."""
+    use_headers = headers if headers is not None else HEADERS
+    last_exc = None
+    for attempt in range(1, retries + 1):
+        try:
+            res = requests.request(method, url, headers=use_headers, timeout=timeout, **kwargs)
+            if res.status_code >= 500:
+                raise requests.exceptions.HTTPError(f"{res.status_code} server error")
+            res.raise_for_status()
+            return res
+        except requests.exceptions.HTTPError as e:
+            status = getattr(e.response, "status_code", None) if e.response is not None else None
+            if status is not None and 400 <= status < 500:
+                raise  # خطای 4xx یعنی مشکل از درخواست ماست؛ تلاش مجدد بی‌فایده
+            last_exc = e
+            print(f"   ⚠ خطای موقت در تلاش {attempt}: {e}", flush=True)
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            last_exc = e
+            print(f"   ⚠ خطای موقت در تلاش {attempt}: {e}", flush=True)
+        if attempt < retries:
+            wait = backoff * attempt
+            print(f"   ⏳ {wait} ثانیه صبر و تلاش مجدد...", flush=True)
+            time.sleep(wait)
+    raise last_exc
+
+
 def get_channels():
-    url = f"{ARIANET_URL}/channels?select=id,name,link,member_count&status=eq.approved&order=id.asc&limit=200"
-    res = requests.get(url, headers=HEADERS, timeout=(10, 45))
-    res.raise_for_status()
-    return res.json()
+    url = (
+        f"{ARIANET_URL}/channels?select=id,name,link,member_count,last_post_at,"
+        "avatar_url,eitaa_verified&status=eq.approved&order=id.asc&limit=200"
+    )
+    print(f"→ دریافت لیست کانال‌ها از آریانت: {url}", flush=True)
+    res = request_with_retry("GET", url)
+    data = res.json()
+    print(f"✓ اتصال به آریانت برقرار شد (تعداد کانال‌ها: {len(data)})", flush=True)
+    return data
 
 
 def patch_channel(channel_id, payload):
     url = f"{ARIANET_URL}/channels?id=eq.{channel_id}"
-    res = requests.patch(url, headers=HEADERS, json=payload, timeout=(10, 45))
-    res.raise_for_status()
+    request_with_retry("PATCH", url, json=payload)
 
 
 def fetch_page_html(username):
+    """یک بار دریافت HTML صفحهٔ وب کانال ایتا؛ برای زمان آخرین پست، لوگو و
+    fallback نام/بیوگرافی. بازدید پست‌ها از این صفحه خواندنی نیست (همیشه ۰ یا ۱)."""
     url = f"https://eitaa.com/{username}"
-    res = requests.get(url, headers=WEB_HEADERS, timeout=(10, 45))
-    res.raise_for_status()
+    print(f"   🌐 دریافت صفحه وب کانال: {url}", flush=True)
+    res = request_with_retry("GET", url, headers=WEB_HEADERS, timeout=(10, 30))
     return res.text
 
 
@@ -101,64 +159,210 @@ def members_from_html(html):
     return to_int(m.group(1)) if m else None
 
 
+def extract_last_post_time(html):
+    """زمان آخرین پست از HTML صفحهٔ وب کانال (تگ time با صفت datetime)."""
+    candidates = []
+    for m in re.finditer(r'<time[^>]+datetime=["\']([^"\']+)["\']', html, re.I):
+        dt = parse_time(m.group(1))
+        if dt:
+            candidates.append(dt)
+    if not candidates:
+        for m in re.finditer(r'datetime=["\']([^"\']+)["\']', html, re.I):
+            dt = parse_time(m.group(1))
+            if dt:
+                candidates.append(dt)
+    return max(candidates) if candidates else None
+
+
+def strip_tags(s):
+    """حذف تگ‌های HTML و فشرده‌سازی فاصله‌ها"""
+    s = re.sub(r"<[^>]+>", " ", s or "")
+    return " ".join(s.replace("&nbsp;", " ").split())
+
+
+def extract_channel_meta(html):
+    """Fallback نام و توضیح کانال از HTML صفحهٔ وب ایتا (سلکتورهای واقعی ایتا)."""
+    name = desc = None
+    m = (
+        re.search(r'etme_channel_info_header_title[^>]*>\s*<span[^>]*>([^<]+)<', html)
+        or re.search(r'etme_page_title[^>]*>\s*<span[^>]*>([^<]+)<', html)
+    )
+    if m:
+        name = " ".join(m.group(1).split())
+    m = re.search(r'etme_channel_info_description[^>]*>(.*?)</div>', html, re.S)
+    if m:
+        desc = " ".join(strip_tags(m.group(1)).split())
+    return name, desc
+
+
+def clean_name(raw):
+    """حذف پیشوند «ایتا - » از نام کانال"""
+    return re.sub(r"^ایتا\s*-\s*", "", (raw or "").strip()).strip()
+
+
+def is_default_avatar(url):
+    """تشخیص لوگوی پیش‌فرض خود ایتا (e_logo.png) و هر تصویر عمومی دیگر."""
+    if not url:
+        return True
+    u = str(url).lower()
+    return "e_logo.png" in u or "eitaa_logo" in u or "/img/logo" in u or "default" in u
+
+
+def normalize_url(url):
+    """پاک‌سازی آدرس لوگو: پیش‌فرض ایتا → None، مسیر نسبی → کامل با دامنه."""
+    if not url:
+        return None
+    url = str(url).strip()
+    if is_default_avatar(url):
+        return None
+    if url.startswith("/"):
+        url = "https://eitaa.com" + url
+    if not url.startswith("http"):
+        return None
+    return url
+
+
+def extract_avatar_url(html):
+    """استخراج لوگوی کانال از HTML صفحهٔ وب ایتا: اول og:image (اگر اختصاصی
+    باشد)، بعد تصویر پروفایل در ساختار وب ایتا."""
+    m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', html, re.I)
+    if not m:
+        m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', html, re.I)
+    if m:
+        url = normalize_url(m.group(1))
+        if url:
+            return url
+    m = re.search(
+        r'<img[^>]+class=["\'][^"\']*(?:etme_page_photo_image|tgme_page_photo_image)[^"\']*["\'][^>]+src=["\']([^"\']+)["\']',
+        html, re.I,
+    )
+    if not m:
+        m = re.search(
+            r'<img[^>]+src=["\']([^"\']+)["\'][^>]+class=["\'][^"\']*(?:etme_page_photo_image|tgme_page_photo_image)[^"\']*["\']',
+            html, re.I,
+        )
+    if m:
+        return normalize_url(m.group(1))
+    return None
+
+
 def main():
     channels = get_channels()
     print(f"تعداد کانال‌ها برای بررسی نبض: {len(channels)}", flush=True)
     updated = 0
 
     for ch in channels:
+        name = ch.get("name")
         username = extract_username(ch.get("link", ""))
         if not username:
-            print(f"⏭ کانال «{ch.get('name')}» نام کاربری معتبر ایتا ندارد؛ رد شد.", flush=True)
+            print(f"⏭ کانال «{name}» نام کاربری معتبر ایتا ندارد؛ رد شد.", flush=True)
             continue
 
-        member_count = to_int(ch.get("member_count")) or 0
-        new_count = None
+        print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
 
-        # get_info با یک تلاش دوباره: خطای شبکهٔ گذرا نبض را خالی نگذارد
+        # ۱) HTML صفحهٔ وب کانال: زمان آخرین پست، لوگو و fallback نام/بیو
+        page_html = ""
+        try:
+            page_html = fetch_page_html(username)
+        except Exception as e:
+            print(f"   ⚠ خطا در دریافت HTML وب برای {username}: {e}", flush=True)
+
+        # ۲) زمان آخرین پست از تگ time صفحهٔ وب
+        latest_time = None
+        if page_html:
+            try:
+                latest_time = extract_last_post_time(page_html)
+            except Exception as e:
+                print(f"   ⚠ خطا در استخراج زمان آخرین پست برای {username}: {e}", flush=True)
+        last_post_at = latest_time.isoformat() if latest_time else None
+
+        # ۳) مشخصات کامل از get_info: اعضا، نام، بیوگرافی، تیک ایتا
+        member_count = to_int(ch.get("member_count")) or 0
+        info = None
+        info_name = None
+        info_desc = None
+        info_verified = None
         for attempt in (1, 2):
             try:
                 info = Eitaa.get_info(username)
                 if isinstance(info, dict):
-                    new_count = to_int(info.get("users"))
-                    if new_count is None:
-                        print(f"   ℹ get_info @{username} بدون «users»: {str(info)[:200]}", flush=True)
+                    print(
+                        f"   [دیباگ get_info] name={info.get('name')!r} | "
+                        f"users={info.get('users')!r} | is_verified={info.get('is_verified')!r}",
+                        flush=True,
+                    )
+                    users = to_int(info.get("users"))
+                    if users is not None:
+                        member_count = users
+                    info_name = clean_name(info.get("name") or "") or None
+                    raw_desc = " ".join((info.get("description") or "").split())
+                    info_desc = raw_desc or None
+                    if info_desc == GENERIC_DESC:
+                        info_desc = None
+                    info_verified = bool(info.get("is_verified"))
+                    break
                 else:
                     print(f"   ℹ get_info @{username} خروجی غیرمنتظره: {str(info)[:200]}", flush=True)
-                if new_count is not None:
-                    break
             except Exception as e:
                 print(f"   ⚠ خطا در get_info برای @{username} (تلاش {attempt}): {e}", flush=True)
             if attempt == 1:
                 time.sleep(3)
 
-        if new_count is None:
-            try:
-                html = fetch_page_html(username)
-                new_count = members_from_html(html)
-                if new_count is None:
-                    # قطعهٔ خام HTML برای ریشه‌یابی: الگوی اعضا در صفحه پیدا نشد
-                    i = html.find("member")
-                    j = html.find("عضو")
-                    k = min([x for x in (i, j) if x >= 0], default=-1)
-                    snippet = html[k:k + 240] if k >= 0 else f"طول HTML: {len(html)}؛ بدون کلمهٔ member/عضو"
-                    print(f"   ℹ الگوی اعضا در HTML @{username} پیدا نشد → {snippet}", flush=True)
-            except Exception as e:
-                print(f"   ⚠ خطا در HTML وب برای @{username}: {e}", flush=True)
+        # fallback اعضا از HTML
+        if member_count == 0 and page_html:
+            fb_members = members_from_html(page_html)
+            if fb_members is not None:
+                member_count = fb_members
+                print(f"   ℹ اعضا از HTML صفحهٔ وب: {fb_members}", flush=True)
 
-        if new_count is None:
-            print(f"➖ @{username}: تعداد اعضا خوانده نشد؛ بدون تغییر ماند.", flush=True)
-            continue
-
-        if new_count != member_count:
+        # fallback نام/بیو از HTML اگر get_info خالی بود
+        if page_html and (info_name is None or info_desc is None):
             try:
-                patch_channel(ch["id"], {"member_count": new_count})
-                updated += 1
-                print(f"✅ «{ch.get('name')}» @{username}: {member_count} → {new_count}", flush=True)
+                fb_name, fb_desc = extract_channel_meta(page_html)
+                if info_name is None and fb_name:
+                    info_name = clean_name(fb_name)
+                if info_desc is None and fb_desc and fb_desc != GENERIC_DESC:
+                    info_desc = fb_desc
             except Exception as e:
-                print(f"   ⚠ خطا در ثبت برای @{username}: {e}", flush=True)
-        else:
-            print(f"➖ @{username}: بدون تغییر ({new_count})", flush=True)
+                print(f"   ⚠ خطا در استخراج نام/بیوگرافی از HTML برای {username}: {e}", flush=True)
+
+        # ۴) لوگو: اول image_url از get_info، بعد HTML صفحهٔ وب
+        avatar_url = None
+        if isinstance(info, dict):
+            avatar_url = normalize_url(info.get("image_url"))
+        if not avatar_url and page_html:
+            try:
+                avatar_url = extract_avatar_url(page_html)
+            except Exception as e:
+                print(f"   ⚠ خطا در استخراج لوگو برای {username}: {e}", flush=True)
+
+        payload = {
+            "member_count": member_count,
+            "last_post_at": last_post_at,
+        }
+        if info_name:
+            payload["name"] = info_name
+        if info_desc:
+            payload["description"] = info_desc
+        if info_verified is not None:
+            payload["eitaa_verified"] = info_verified
+        if avatar_url:
+            payload["avatar_url"] = avatar_url
+
+        try:
+            patch_channel(ch["id"], payload)
+            updated += 1
+            print(
+                f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | "
+                f"لوگو: {'ثبت شد' if avatar_url else 'خوانده نشد؛ avatar_char می‌ماند'} | "
+                f"آخرین پست: {last_post_at}",
+                flush=True,
+            )
+        except Exception as e:
+            print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
+
+        # مکث بین کانال‌ها برای فشار نیامدن به ایتا (الگوی پروژهٔ اصلی)
+        time.sleep(2.5)
 
     print(f"پایان نبض: {updated} کانال به‌روزرسانی شد.", flush=True)
 

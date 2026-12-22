@@ -78,7 +78,7 @@
   async function loadChannels() {
     if (state.channels) return state.channels;
     state.channels = await rest(
-      'channels?select=id,name,kind,category,link,description,avatar_char,member_count,votes,views_avg' +
+      'channels?select=id,name,kind,category,link,description,avatar_char,avatar_url,eitaa_verified,member_count,votes,views_avg,last_post_at' +
       '&status=eq.approved&order=votes.desc&limit=60'
     );
     return state.channels;
@@ -120,28 +120,61 @@
       </div>`).join('');
   }
 
+  // وضعیت نبض زنده مثل ویترینم: پرمخاطب / فعال / راکد / نبض نامشخص
+  function getPulse(c) {
+    const hasData = c.last_post_at || Number(c.views_avg || 0) > 0;
+    if (!hasData) return { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+    const last = c.last_post_at ? new Date(c.last_post_at) : null;
+    const days = last ? (Date.now() - last.getTime()) / 86400000 : 999;
+    if (days > 7) return { text: 'راکد', cls: 'pulse-stagnant' };
+    const m = Number(c.member_count || 0);
+    const v = Number(c.views_avg || 0);
+    if (v > 0 && ((m > 0 && v >= m * 0.3) || v >= 500)) return { text: 'پرمخاطب', cls: 'pulse-hot' };
+    return { text: 'فعال', cls: 'pulse-active' };
+  }
+
+  // «آخرین فعالیت: ۳ ساعت پیش» به فارسی
+  function lastActivityLabel(iso) {
+    if (!iso) return '';
+    const t = new Date(iso).getTime();
+    if (!Number.isFinite(t)) return '';
+    const min = Math.max(1, Math.round((Date.now() - t) / 60000));
+    let s;
+    if (min < 60) s = faDigits(min) + ' دقیقه پیش';
+    else if (min < 1440) s = faDigits(Math.round(min / 60)) + ' ساعت پیش';
+    else if (min < 43200) s = faDigits(Math.round(min / 1440)) + ' روز پیش';
+    else s = faDigits(Math.round(min / 43200)) + ' ماه پیش';
+    return 'آخرین فعالیت: ' + s;
+  }
+
   function channelCard(c) {
     const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: 'store' };
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     const members = Number(c.member_count || 0);
     const votes = Number(c.votes || 0);
     const views = Number(c.views_avg || 0);
-    // نبض فعالیت: کانال با عضو شمرده‌شده «فعال» است (همان نشان فعال/راکد ویترینم)
-    const pulse = members > 0
-      ? '<span class="dot dot--on" title="فعال"></span>'
-      : '<span class="dot dot--off" title="راکد"></span>';
+    const pulse = getPulse(c);
+    const pulseBadge = `<span class="pulse-badge ${pulse.cls}">${pulse.text}</span>`;
+    const vtick = c.eitaa_verified
+      ? `<span class="vtick" title="تأییدشده توسط ایتا">${icon('check')}</span>` : '';
+    // لوگوی واقعی اگر نبض ثبت کرده باشد؛ وگرنه حرف اول (مثل ویترینم)
+    const avatar = (c.avatar_url || '').trim()
+      ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
+      : esc(c.avatar_char || (c.name || 'ک').slice(0, 1));
+    const activity = lastActivityLabel(c.last_post_at);
     return `
       <a class="ch-card" href="${esc(c.link)}" target="_blank" rel="noopener">
-        <div class="ch-avatar" style="background:${cat.color}">${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}</div>
+        <div class="ch-avatar" style="background:${cat.color}">${avatar}</div>
         <div class="ch-body">
           <div class="ch-name-row">
-            <span class="ch-name">${esc(c.name)}</span>${pulse}
+            <span class="ch-name">${esc(c.name)}</span>${vtick}${pulseBadge}
             ${kindLabel ? `<span class="muted ch-kind">· ${kindLabel}</span>` : ''}
           </div>
           ${(c.description || '').trim() ? `<div class="ch-desc">${esc(c.description.trim().slice(0, 110))}</div>` : ''}
           <div class="ch-meta">
             <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
             ${members ? `<span class="muted">${faDigits(members)} عضو</span>` : ''}
+            ${activity ? `<span class="muted ch-activity">${activity}</span>` : ''}
           </div>
           <div class="ch-foot">
             <span class="ch-votes" title="مجموع رأی">${icon('heart')} ${faDigits(votes)}</span>
