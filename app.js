@@ -23,6 +23,7 @@
     pin:           '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
     check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
     user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
+    heart:         '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
   };
   const icon = (name) => ICONS[name] || ICONS.store;
 
@@ -122,15 +123,28 @@
   function channelCard(c) {
     const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: 'store' };
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
+    const members = Number(c.member_count || 0);
+    const votes = Number(c.votes || 0);
+    // نبض فعالیت: کانال با عضو شمرده‌شده «فعال» است (همان نشان فعال/راکد ویترینم)
+    const pulse = members > 0
+      ? '<span class="dot dot--on" title="فعال"></span>'
+      : '<span class="dot dot--off" title="راکد"></span>';
     return `
       <a class="ch-card" href="${esc(c.link)}" target="_blank" rel="noopener">
         <div class="ch-avatar" style="background:${cat.color}">${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}</div>
         <div class="ch-body">
-          <div class="ch-name">${esc(c.name)}${kindLabel ? ` <span class="muted">· ${kindLabel}</span>` : ''}</div>
-          <div class="ch-desc">${esc((c.description || '').slice(0, 70))}</div>
+          <div class="ch-name-row">
+            <span class="ch-name">${esc(c.name)}</span>${pulse}
+            ${kindLabel ? `<span class="muted ch-kind">· ${kindLabel}</span>` : ''}
+          </div>
+          ${(c.description || '').trim() ? `<div class="ch-desc">${esc(c.description.trim().slice(0, 110))}</div>` : ''}
           <div class="ch-meta">
             <span class="chip" style="background:${cat.color}1a;color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
-            ${c.member_count ? `<span class="muted">${faDigits(c.member_count)} عضو</span>` : ''}
+            ${members ? `<span class="muted">${faDigits(members)} عضو</span>` : ''}
+          </div>
+          <div class="ch-foot">
+            <span class="ch-votes" title="مجموع رأی">${icon('heart')} ${faDigits(votes)}</span>
+            <span class="ch-view">مشاهده کانال</span>
           </div>
         </div>
       </a>`;

@@ -71,9 +71,18 @@
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .ch-body { flex: 1; min-width: 0; }
+  .ch-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .ch-name { font-size: 14px; font-weight: 700; }
+  .ch-kind { flex-shrink: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot--on { background: #16A34A; }
+  .dot--off { background: #D1D5DB; }
   .ch-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.7; }
   .ch-meta { display: flex; gap: 10px; align-items: center; margin-top: 7px; }
+  .ch-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .ch-votes { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+  .ch-votes svg { width: 14px; height: 14px; }
+  .ch-view { font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); padding: 5px 12px; border-radius: 5px; }
   .chip { font-size: 11px; padding: 2px 9px; border-radius: 5px; font-weight: 600; }
   .muted { font-size: 11px; color: var(--muted); }
 
@@ -252,8 +261,8 @@
 <div id="toast" role="status"></div>
 
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
-<script src="config.js?v=4"></script>
-<script src="auth.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="auth.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
