@@ -12,6 +12,7 @@
     --line: #E5E7EB; --radius: 5px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: hidden; } /* هیچ صفحه‌ای اسکرول افقی نمی‌گیرد — عین ویترینم */
   body {
     font-family: Vazirmatn, sans-serif; background: var(--bg); color: var(--ink);
     padding-bottom: 92px; /* جا برای نوار ناوبری */
@@ -239,6 +240,9 @@
   .btn-primary:active { background: var(--primary-dark); }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  /* متن و لینک بلند باید بشکند؛ هیچ کارتی از عرض صفحه بیرون نمی‌زند */
+  .card, .need-card, .form-card, .passport__desc { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+  .app { overflow-x: clip; }
   .center-card { text-align: center; margin: 30px 16px; }
   .big-icon { font-size: 40px; }
   .center-card h2 { font-size: 16px; margin: 10px 0 6px; }

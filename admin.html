@@ -8,7 +8,11 @@
 <style>
   :root { --ink:#1F2937; --muted:#6B7280; --line:#E5E7EB; --card:#fff; --bg:#F4F6F7; --primary:#0F766E; --danger:#DC2626; }
   * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { overflow-x: hidden; } /* اسکرول افقی ممنوع — عین ویترینم */
   body { font-family:Vazirmatn,sans-serif; background:var(--bg); color:var(--ink); padding:16px; max-width:640px; margin:0 auto; }
+  /* متن و لینک بلند باید بشکند تا صفحه افقی اسکرول نخورد */
+  .card, .meta, #errbox { overflow-wrap: anywhere; word-break: break-word; }
+  .meta a { direction:ltr; unicode-bidi:embed; word-break:break-all; color:var(--primary,#0F766E); text-decoration:none; }
   h1 { font-size:18px; margin-bottom:4px; }
   .sub { font-size:12px; color:var(--muted); margin-bottom:14px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:5px; padding:14px; margin-bottom:12px; }
@@ -102,7 +106,7 @@
   function subRow(r) {
     return `<div class="card">
       <div class="name">${esc(r.name)}</div>
-      <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · ${esc(r.link)}</div>
+      <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></div>
       ${r.description ? `<div class="meta">${esc(r.description)}</div>` : ''}
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
@@ -116,7 +120,7 @@
   function chanRow(r) {
     return `<div class="card">
       <div class="name">${esc(r.name)}</div>
-      <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · ${fa(r.votes || 0)} رأی · ${esc(r.link)}</div>
+      <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · ${fa(r.votes || 0)} رأی · <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></div>
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         <button class="btn-g" data-act="chToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'approved' ? 'پنهان' : 'نمایش'}</button>
