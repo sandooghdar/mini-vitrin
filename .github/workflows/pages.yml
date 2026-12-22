@@ -1,0 +1,46 @@
+# انتشار سایت مینی ویترین روی GitHub Pages
+# هر پوش به main سایت را منتشر می‌کند؛ فعال‌سازی Pages هم خودکار همین‌جا انجام می‌شود
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: دریافت مخزن
+        uses: actions/checkout@v4
+
+      - name: ساخت پوشهٔ سایت (فقط فایل‌های عمومی)
+        run: |
+          mkdir -p _site
+          cp index.html admin.html config.js auth.js app.js _site/
+
+      - name: فعال‌سازی و تنظیم Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: بارگذاری نسخهٔ سایت
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: انتشار
+        id: deployment
+        uses: actions/deploy-pages@v4
