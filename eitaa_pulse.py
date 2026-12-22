@@ -253,9 +253,27 @@ def extract_public_username(html):
     if not html:
         return None
     m = re.search(r'(?:og:url|canonical)["\'][^>]*(?:content|href)=["\']https?://eitaa\.com/([A-Za-z0-9_]{4,32})/?["\']', html)
-    if not m or m.group(1).lower() == "joinchat":
+    if not m or m.group(1).lower() == "joinchat" or m.group(1).isdigit():
         return None
     return m.group(1)
+
+
+def extract_gid_probe(html):
+    """شناسهٔ عددی گروه از og:url/canonical صفحهٔ پیوستن (اگر ایتا بگذارد)."""
+    if not html:
+        return None
+    m = re.search(r'(?:og:url|canonical)["\'][^>]*(?:content|href)=["\']https?://eitaa\.com/(\d{5,20})/?["\']', html)
+    return m.group(1) if m else None
+
+
+def og_meta(html, prop):
+    """مقدار یک متاتگ og/description از HTML خام."""
+    if not html:
+        return None
+    m = re.search(r'<meta[^>]+(?:property|name)=["\']' + prop + r'["\'][^>]+content=["\']([^"\']+)["\']', html)
+    if not m:
+        m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\']' + prop + r'["\']', html)
+    return html_unescape(m.group(1)).strip() if m else None
 
 
 def is_default_avatar(url):
@@ -361,6 +379,29 @@ def main():
                             payload["last_post_at"] = last_post
                     except Exception:
                         pass
+                # شناسهٔ عددی گروه (درس کاربر ۱۴۰۵/۱۰/۰۲: گروه‌ها فقط لینک جوین
+                # دارند و شناسهٔ عددی‌شان مثل 44434462 است؛ پست‌ها لینک عمیق
+                # eitaa.com/<gid>/<post> دارند). از دیتابیس یا og:url صفحهٔ پیوستن.
+                gid = ch.get("eitaa_gid") or extract_gid_probe(gj)
+                if gid:
+                    print(f"   · شناسهٔ عددی گروه: {gid}", flush=True)
+                    try:
+                        gj2 = fetch_page_html(gid)
+                        last_post = extract_last_post_time(gj2) if gj2 else None
+                        if last_post:
+                            payload["last_post_at"] = last_post
+                            print(f"   ✓ آخرین پست: {last_post}", flush=True)
+                        else:
+                            print("   · صفحهٔ شناسه زمان پست در HTML ندارد", flush=True)
+                        og_av = og_meta(gj2, "og:image") if gj2 else None
+                        if og_av and not is_default_avatar(og_av):
+                            payload["avatar_url"] = normalize_url(og_av)
+                            print("   ✓ لوگو از og:image صفحهٔ شناسه ثبت شد", flush=True)
+                        og_desc = og_meta(gj2, "og:description") if gj2 else None
+                        if og_desc:
+                            print(f"   · og:description صفحهٔ شناسه: {og_desc[:60]}…", flush=True)
+                    except Exception as e:
+                        print(f"   ⚠ خطا در خواندن صفحهٔ شناسهٔ گروه: {e}", flush=True)
                 if payload:
                     patch_channel(ch["id"], payload)
                     updated += 1
