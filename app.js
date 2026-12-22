@@ -157,7 +157,7 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel', 'need'];
+  const VIEWS = ['home', 'cats', 'groups', 'register', 'needs', 'account', 'channel', 'need'];
   function currentView() {
     const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
@@ -234,7 +234,7 @@
   async function loadNeeds() {
     if (state.needs) return state.needs;
     state.needs = await rest(
-      'needs?select=id,title,description,category,location,created_at' +
+      'needs?select=id,title,description,category,location,created_at,creator_user_id' +
       '&status=eq.open&order=created_at.desc&limit=30'
     );
     await loadAnswerCounts();
@@ -279,13 +279,12 @@
   }
 
   // وضعیت نبض زنده مثل ویترینم: پرمخاطب / فعال / راکد / نبض نامشخص
-  // گروه خصوصی دادهٔ پست ندارد؛ نشان خنثی «گروه» می‌گیرد نه «نبض نامشخص»
+  // گروه‌ها هم عین کانال‌ها چیپ نبض می‌گیرند (خواستهٔ کاربر) — دادهٔ پست
+  // از نبض می‌آید؛ اگر هنوز لینک عمومی گروه ثبت نشده باشد «نبض نامشخص» است
   function getPulse(c) {
     const hasData = c.last_post_at || Number(c.views_avg || 0) > 0;
     if (!hasData) {
-      return c.kind === 'group'
-        ? { text: 'گروه', cls: 'pulse-unknown' }
-        : { text: 'نبض نامشخص', cls: 'pulse-unknown' };
+      return { text: 'نبض نامشخص', cls: 'pulse-unknown' };
     }
     const last = c.last_post_at ? new Date(c.last_post_at) : null;
     const days = last ? (Date.now() - last.getTime()) / 86400000 : 999;
@@ -359,7 +358,9 @@
         .catch(() => { box.innerHTML = ''; });
       return;
     }
-    const top = [...state.channels].sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))[0];
+    const top = [...(state.channels || [])]
+      .filter((c) => c.kind !== 'group')
+      .sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))[0];
     box.innerHTML = top ? channelCard(top) : '<div class="empty">هنوز کانالی تأیید نشده است</div>';
   }
 
@@ -376,10 +377,22 @@
   function renderCats() {
     const box = $('#catList');
     if (!state.channels) { box.innerHTML = '<div class="loading">در حال بارگذاری…</div>'; return; }
-    const list = filteredChannels();
+    // تب دسته‌ها فقط کانال‌ها است؛ گروه‌ها تب جداگانه دارند (خواستهٔ کاربر)
+    const list = filteredChannels().filter((c) => c.kind !== 'group');
     box.innerHTML = list.length
       ? list.map(channelCard).join('')
       : '<div class="empty">چیزی پیدا نشد</div>';
+  }
+
+  // تب گروه‌ها: فقط گروه‌ها، با همین کارت و چیپ نبض (فعال/راکد/…)
+  function renderGroups() {
+    const box = $('#groupList');
+    if (!box) return;
+    if (!state.channels) { box.innerHTML = '<div class="loading">در حال بارگذاری…</div>'; return; }
+    const list = filteredChannels().filter((c) => c.kind === 'group');
+    box.innerHTML = list.length
+      ? list.map(channelCard).join('')
+      : '<div class="empty">هنوز گروهی ثبت نشده است</div>';
   }
 
   function renderCatChips() {
@@ -432,7 +445,7 @@
     if (!n) {
       box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
       try {
-        n = (await rest(`needs?select=id,title,description,category,location,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
+        n = (await rest(`needs?select=id,title,description,category,location,created_at,creator_user_id&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
       } catch (e) { /* در خطا، پایین پیام می‌آید */ }
       if (!n) { box.innerHTML = '<div class="empty">نیاز پیدا نشد</div>'; return; }
     }
@@ -460,8 +473,9 @@
       const chans = await loadChannels();
       (chans || []).forEach((c) => { chMap[c.id] = c; });
     } catch (e) {}
+    let rows = [];
     try {
-      const rows = await rest(
+      rows = await rest(
         `need_answers?select=id,message,visitor,channel_id,created_at&need_id=eq.${encodeURIComponent(id)}&order=id.asc&limit=100`
       );
       $('#answersBox').innerHTML = (rows || []).length
@@ -471,6 +485,7 @@
       $('#answersBox').innerHTML = '<div class="empty">دریافت پاسخ‌ها ناموفق بود</div>';
     }
     // فرم پاسخ (الگوی ویترینم: انتخاب کانال از فهرست کشویی؛ REST رایگان)
+    // قواعد کاربر: سازندهٔ نیاز فرم پاسخ نمی‌بیند؛ هر کاربر فقط یک بار می‌تواند پاسخ بدهد
     const s = window.VMiniAuth.current();
     const formBox = $('#answerFormBox');
     if (!s) {
@@ -479,6 +494,23 @@
           <h3>پاسخ به نیاز</h3>
           <p style="font-size:12px;color:var(--muted);margin:0 0 10px">برای ثبت پاسخ، وارد حساب کاربری شوید.</p>
           <a class="btn btn-primary" href="#account">ورود / حساب کاربری</a>
+        </div>`;
+      return;
+    }
+    const isCreator = n.creator_user_id != null && String(n.creator_user_id) === String(s.user.id);
+    if (isCreator) {
+      formBox.innerHTML = `
+        <div class="answer-form" style="text-align:center">
+          <p style="font-size:13px;color:var(--muted);margin:0">این نیاز را خودت ثبت کرده‌ای؛ منتظر پاسخ کانال‌ها باش.</p>
+        </div>`;
+      return;
+    }
+    const alreadyAnswered = (rows || []).some((a) => a.visitor === visitorId());
+    if (alreadyAnswered) {
+      formBox.innerHTML = `
+        <div class="answer-form" style="text-align:center">
+          <h3>پاسخ به نیاز</h3>
+          <p style="font-size:13px;color:var(--muted);margin:0">شما قبلاً به این نیاز پاسخ داده‌اید؛ هر کاربر فقط یک بار می‌تواند پاسخ بدهد.</p>
         </div>`;
       return;
     }
@@ -508,7 +540,7 @@
         await fetch(`${CFG.API_URL}/need_answers`, {
           method: 'POST',
           headers: { ...HEADERS, 'Content-Type': 'application/json' },
-          body: JSON.stringify([{ need_id: Number(id), message: msg || null, visitor: s.user.display_name || 'کاربر ایتا', channel_id: Number(chId) }]),
+          body: JSON.stringify([{ need_id: Number(id), message: msg || null, visitor: visitorId(), channel_id: Number(chId) }]),
         });
         btn.textContent = 'ثبت شد ✓';
         await renderNeedDetail(id);
@@ -673,6 +705,7 @@
       }
     }
     if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
+    if (v === 'groups') { renderCatChips(); renderGroups(); }
     if (v === 'needs') { renderNeedForm(); renderNeedChips(); renderNeeds(); }
     if (v === 'account') renderAccount();
     if (v === 'channel') { loadClickStats().then(renderPassport); }

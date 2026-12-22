@@ -220,6 +220,44 @@ def clean_name(raw):
     return re.sub(r"^ایتا\s*-\s*", "", (raw or "").strip()).strip()
 
 
+def html_unescape(text):
+    """تبدیل نهادهای HTML (&amp; و…) به نویسهٔ اصلی"""
+    import html as _html
+    return _html.unescape(text or "")
+
+
+def description_from_html(html):
+    """بیوی واقعی از صفحه (og:description / meta description).
+
+    متن دعوت عمومی صفحهٔ پیوستن («شما دعوت شده‌اید…») بیو نیست و رد می‌شود —
+    درس کاربر: گروه بیو دارد و همان باید در کارت بیاید.
+    """
+    if not html:
+        return None
+    m = re.search(r'<meta[^>]+(?:property|name)=["\'](?:og:description|description|etme_page_description)["\'][^>]+content=["\']([^"\']+)["\']', html)
+    if not m:
+        m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:description|description|etme_page_description)["\']', html)
+    if not m:
+        return None
+    desc = html_unescape(m.group(1)).strip()
+    if not desc or len(desc) < 5:
+        return None
+    # متن‌های عمومی صفحهٔ پیوستن بیو نیستند
+    if "دعوت شده" in desc or "برای پیوستن" in desc or "پیوستن به" in desc:
+        return None
+    return desc
+
+
+def extract_public_username(html):
+    """نام کاربری عمومی گروه از og:url/canonical صفحهٔ پیوستن (اگر باشد)."""
+    if not html:
+        return None
+    m = re.search(r'(?:og:url|canonical)["\'][^>]*(?:content|href)=["\']https?://eitaa\.com/([A-Za-z0-9_]{4,32})/?["\']', html)
+    if not m or m.group(1).lower() == "joinchat":
+        return None
+    return m.group(1)
+
+
 def is_default_avatar(url):
     """تشخیص لوگوی پیش‌فرض خود ایتا (e_logo.png) و هر تصویر عمومی دیگر."""
     if not url:
@@ -275,24 +313,64 @@ def main():
         name = ch.get("name")
         username = extract_username(ch.get("link", ""))
 
-        # گروه خصوصی (joinchat): نام کاربری ندارد؛ شمار اعضا از صفحهٔ پیوستن
+        # گروه با لینک پیوستن (joinchat): لینک عمومی است؛ نام کاربری ندارد.
+        # از صفحهٔ پیوستن: شمار اعضا، لوگو (با فیلتر لوگوی پیش‌فرض ایتا)،
+        # بیو (اگر واقعی باشد، نه متن دعوت عمومی) و در صورت یافتن نام کاربری
+        # عمومی در صفحه، آخرین پست هم مثل کانال استخراج می‌شود.
         jhash = extract_joinchat_hash(ch.get("link", ""))
         if jhash:
-            print(f"🔍 بررسی نبض گروه خصوصی: {name} (joinchat/{jhash[:8]}…)", flush=True)
+            print(f"🔍 بررسی نبض گروه: {name} (joinchat/{jhash[:8]}…)", flush=True)
             try:
                 gj = fetch_page_html(f"joinchat/{jhash}")
                 members = members_from_html(gj) if gj else None
                 avatar = avatar_from_html(gj) if gj else None
+                # لوگوی پیش‌فرض ایتا (e_logo.png) لوگوی گروه نیست — درس کاربر
+                if avatar and is_default_avatar(avatar):
+                    avatar = None
+                bio = description_from_html(gj) if gj else None
                 payload = {}
                 if members:
                     payload["member_count"] = members
                 if avatar:
                     payload["avatar_url"] = avatar
+                if bio:
+                    payload["description"] = bio
+                # اگر صفحهٔ پیوستن به صفحهٔ عمومی گروه اشاره دارد، آخرین پست
+                # مثل کانال استخراج می‌شود
+                guser = extract_public_username(gj) if gj else None
+                if guser:
+                    try:
+                        info = get_info(guser)
+                        if info.get("users"):
+                            payload["member_count"] = info["users"]
+                        if info.get("description"):
+                            payload["description"] = info["description"]
+                        if info.get("image_url") and not is_default_avatar(info["image_url"]):
+                            payload["avatar_url"] = info["image_url"]
+                        if info.get("is_verified") is not None:
+                            payload["eitaa_verified"] = bool(info["is_verified"])
+                    except Exception:
+                        pass
+                    try:
+                        pj = fetch_page_html(guser)
+                        last_post = extract_last_post_time(pj) if pj else None
+                        if last_post:
+                            payload["last_post_at"] = last_post
+                    except Exception:
+                        pass
                 if payload:
                     patch_channel(ch["id"], payload)
                     updated += 1
                     if members:
                         print(f"   ✓ اعضا: {members}", flush=True)
+                    if avatar:
+                        print("   ✓ لوگو: ثبت شد", flush=True)
+                    if bio:
+                        print("   ✓ بیو: ثبت شد", flush=True)
+                    if payload.get("last_post_at"):
+                        print(f"   ✓ آخرین پست: {payload['last_post_at']}", flush=True)
+                    elif not guser:
+                        print("   · صفحهٔ پیوستن زمان پست ندارد؛ برای ردیابی فعالیت، لینک عمومی گروه (eitaa.com/نام‌کاربری) لازم است", flush=True)
                     print(f"   ✓ لوگو: {'ثبت شد' if avatar else 'در صفحه نبود'}", flush=True)
                 else:
                     print("   ℹ شمار اعضا و لوگو در صفحهٔ پیوستن پیدا نشد؛ بدون تغییر.", flush=True)
