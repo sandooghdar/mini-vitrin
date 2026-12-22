@@ -19,6 +19,7 @@ const CORS = {
 
 const ACTIONS = [
   "stats",
+  "load",                    // همهٔ فهرست‌ها در یک فراخوانی (کاهش مصرف invocation)
   "listSubmissions",
   "setSubmissionStatus",   // {id, status: approved|rejected|closed, note?}
   "listChannels",
@@ -119,6 +120,24 @@ Deno.serve(async (req) => {
       ]);
       const pending = subs.filter((s) => (s as Record<string, unknown>).status === "pending").length;
       return json({ ok: true, stats: { pendingSubmissions: pending, totalSubmissions: subs.length, channels: chans.length, openNeeds: needs.length } });
+    }
+
+    if (action === "load") {
+      // یک فراخوانی به‌جای سه‌چهار فراخوانی: پنل همهٔ فهرست‌ها را یک‌جا می‌گیرد
+      const [subs, chans, needs] = await Promise.all([
+        restSelect(REST, KEY, "channel_submissions", "select=*&order=created_at.desc&limit=100"),
+        restSelect(REST, KEY, "channels", "select=*&order=id.desc&limit=200"),
+        restSelect(REST, KEY, "needs", "select=*&order=id.desc&limit=200"),
+      ]);
+      const pending = subs.filter((s) => (s as Record<string, unknown>).status === "pending").length;
+      const openNeeds = needs.filter((n) => (n as Record<string, unknown>).status === "open").length;
+      return json({
+        ok: true,
+        submissions: subs,
+        channels: chans,
+        needs,
+        stats: { pendingSubmissions: pending, totalSubmissions: subs.length, channels: chans.length, openNeeds },
+      });
     }
 
     if (action === "listSubmissions") {

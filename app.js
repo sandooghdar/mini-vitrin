@@ -594,8 +594,8 @@
     if (v === 'need') renderNeedDetail(currentNeedId());
   }
 
-  // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده ──
-  function renderAccount() {
+  // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده + نیازهای من (REST رایگان) ──
+  async function renderAccount() {
     const box = $('#view-account');
     const s = window.VMiniAuth.current();
     if (s) {
@@ -605,8 +605,32 @@
           <h2>${esc(s.user.display_name || 'کاربر ایتا')}</h2>
           <p class="muted">وارد شدی با هویت ایتا (شناسهٔ ${faDigits(s.user.eitaa_user_id || s.user.id)})</p>
           <button class="btn-primary" id="logoutBtn">خروج</button>
+        </div>
+        <div class="section">
+          <div class="section-head"><h2>نیازهای من</h2></div>
+          <div id="myNeedsBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
+      // نیازهای من: خواندن مستقیم از REST (رایگان، صفر invocation)
+      try {
+        const uid = encodeURIComponent(s.user.id);
+        const rows = await rest(`needs?select=id,title,status,category,created_at&creator_user_id=eq.${uid}&order=id.desc&limit=20`);
+        const badge = (st) => st === 'open'
+          ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">باز</span>'
+          : '<span class="chip" style="background:#F3F4F6;color:#6B7280">بسته</span>';
+        $('#myNeedsBox').innerHTML = (rows || []).length
+          ? rows.map((n) => `
+              <a class="need-card" data-cat="${esc(n.category || 'news')}" href="#need/${n.id}" style="display:block;text-decoration:none;color:inherit">
+                <div class="need-card__top">
+                  <h3 class="need-card__title">${esc(n.title)}</h3>
+                  ${badge(n.status)}
+                </div>
+                <div class="need-card__meta"><span>${icon('clock')} ${when(n.created_at)}</span></div>
+              </a>`).join('')
+          : '<div class="empty">هنوز نیازی نساخته‌ای؛ از تب «نیازها» اولین نیازت را ثبت کن</div>';
+      } catch (e) {
+        $('#myNeedsBox').innerHTML = '<div class="empty">دریافت نیازهای تو ناموفق بود</div>';
+      }
       return;
     }
     if (window.VMiniAuth.inEitaa()) {

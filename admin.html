@@ -141,18 +141,30 @@
     </div>`;
   }
 
-  async function load() {
+  let cache = null; // کش فهرست‌ها: هر «تازه‌سازی» فقط یک فراخوانی، جابه‌جایی تب رایگان
+  async function fetchAll() {
+    // مسیر کم‌مصرف: یک فراخوانی برای همهٔ فهرست‌ها؛ اگر تابع مستقر هنوز اکشن load را
+    // ندارد، به فراخوانی‌های قدیمی برمی‌گردد (تا استقرار نسخهٔ تازه پنل نمی‌شکند)
+    try {
+      const d = await api('load');
+      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [] };
+    } catch (e) {
+      if (!/ناشناخته|bad_action/.test(e.message || '')) throw e;
+      const [s, c, n] = await Promise.all([api('listSubmissions'), api('listChannels'), api('listNeeds')]);
+      return { submissions: s.rows || [], channels: c.rows || [], needs: n.rows || [] };
+    }
+  }
+  async function load(force) {
     $('#list').innerHTML = '<div class="card meta">در حال بارگذاری…</div>';
     try {
+      if (force || !cache) cache = await fetchAll();
+      const d = cache;
       if (tab === 'subs') {
-        const d = await api('listSubmissions');
-        $('#list').innerHTML = d.rows.length ? d.rows.map(subRow).join('') : '<div class="card meta">ثبتی نیست</div>';
+        $('#list').innerHTML = d.submissions.length ? d.submissions.map(subRow).join('') : '<div class="card meta">ثبتی نیست</div>';
       } else if (tab === 'chans') {
-        const d = await api('listChannels');
-        $('#list').innerHTML = d.rows.length ? d.rows.map(chanRow).join('') : '<div class="card meta">کانالی نیست</div>';
+        $('#list').innerHTML = d.channels.length ? d.channels.map(chanRow).join('') : '<div class="card meta">کانالی نیست</div>';
       } else {
-        const d = await api('listNeeds');
-        $('#list').innerHTML = d.rows.length ? d.rows.map(needRow).join('') : '<div class="card meta">نیازی نیست</div>';
+        $('#list').innerHTML = d.needs.length ? d.needs.map(needRow).join('') : '<div class="card meta">نیازی نیست</div>';
       }
     } catch (e) { $('#list').innerHTML = `<div class="card meta">${esc(e.message)}</div>`; }
   }
@@ -171,24 +183,24 @@
       if (act === 'needToggle') await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' });
       if (act === 'needDel') { if (!confirm('نیاز حذف شود؟')) { b.disabled = false; return; } await api('deleteNeed', { id }); }
       toast('انجام شد');
-      load();
+      load(true); // بعد از هر تغییر، فهرست تازه می‌شود (یک فراخوانی)
     } catch (err) { errBox(err.message); b.disabled = false; }
   });
 
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
     tab = b.dataset.tab;
     document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
-    load();
+    load(false); // از کش: بدون فراخوانی تازه
   }));
 
   $('#loginBtn').onclick = async () => {
     localStorage.setItem(LS, $('#pw').value.trim());
-    try { await api('stats'); showPanel(); } catch (e) { errBox(e.message); }
+    try { cache = null; await load(true); showPanel(); } catch (e) { errBox(e.message); }
   };
-  $('#refreshBtn').onclick = load;
-  $('#logoutBtn').onclick = () => { localStorage.removeItem(LS); showLogin(); };
+  $('#refreshBtn').onclick = () => load(true);
+  $('#logoutBtn').onclick = () => { localStorage.removeItem(LS); cache = null; showLogin(); };
 
-  if (localStorage.getItem(LS)) { try { api('stats').then(showPanel).catch(() => {}); } catch (e) {} }
+  if (localStorage.getItem(LS)) { try { showPanel(); } catch (e) {} }
 })();
 </script>
 </body>
