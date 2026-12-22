@@ -445,48 +445,57 @@
         </div>
       </article>
       <div class="need-answers">
-        <h3>پاسخ‌ها</h3>
+        <h3>پاسخ کانال‌ها</h3>
         <div id="answersBox"><div class="loading">در حال بارگذاری…</div></div>
       </div>
       <div id="answerFormBox"></div>`;
+    // کانال‌ها برای نمایش پاسخ‌ها و دراپ‌داون فرم (REST رایگان)
+    let chMap = {};
+    try {
+      const chans = await loadChannels();
+      (chans || []).forEach((c) => { chMap[c.id] = c; });
+    } catch (e) {}
     try {
       const rows = await rest(
-        `need_answers?select=id,message,visitor,created_at&need_id=eq.${encodeURIComponent(id)}&order=id.asc&limit=100`
+        `need_answers?select=id,message,visitor,channel_id,created_at&need_id=eq.${encodeURIComponent(id)}&order=id.asc&limit=100`
       );
       $('#answersBox').innerHTML = (rows || []).length
-        ? rows.map((a) => `
-            <div class="answer-item">
-              <div class="answer-item__head"><span>${esc(a.visitor || 'کاربر ایتا')}</span><span>${when(a.created_at)}</span></div>
-              <div class="answer-item__msg">${esc(a.message)}</div>
-            </div>`).join('')
-        : '<div class="empty">هنوز پاسخی ثبت نشده است</div>';
+        ? rows.map((a) => renderAnswerItem(a, chMap[a.channel_id])).join('')
+        : '<div class="empty">هنوز کانالی به این نیاز پاسخ نداده. اولین نفر باش!</div>';
     } catch (e) {
       $('#answersBox').innerHTML = '<div class="empty">دریافت پاسخ‌ها ناموفق بود</div>';
     }
-    // فرم پاسخ (REST رایگان؛ ثبت مستقیم در need_answers)
+    // فرم پاسخ (الگوی ویترینم: انتخاب کانال از فهرست کشویی؛ REST رایگان)
     const s = window.VMiniAuth.current();
     const formBox = $('#answerFormBox');
     if (!s) {
       formBox.innerHTML = `
         <div class="answer-form" style="text-align:center">
-          <h3>پاسخ‌تان را بگویید</h3>
+          <h3>پاسخ به نیاز</h3>
           <p style="font-size:12px;color:var(--muted);margin:0 0 10px">برای ثبت پاسخ، وارد حساب کاربری شوید.</p>
           <a class="btn btn-primary" href="#account">ورود / حساب کاربری</a>
         </div>`;
       return;
     }
+    const opts = (state.channels || [])
+      .map((c) => `<option value="${c.id}">${esc(c.name)}</option>`)
+      .join('');
     formBox.innerHTML = `
       <div class="answer-form">
-        <h3>پاسخ‌تان را بگویید</h3>
-        <textarea id="answerMsg" placeholder="راه‌حل، پیشنهاد یا کانال مناسب برای این نیاز…"></textarea>
-        <input id="answerLink" type="url" inputmode="url" dir="ltr" placeholder="https://eitaa.com/… (لینک کانال، اختیاری)">
+        <h3>پاسخ به نیاز</h3>
+        <label class="answer-form__label" for="answerChannel">کانال من</label>
+        <select id="answerChannel"><option value="">در حال بارگذاری…</option></select>
+        <label class="answer-form__label" for="answerMsg">متن پاسخ (اختیاری)</label>
+        <textarea id="answerMsg" maxlength="300" placeholder="اگر توضیحی داری اینجا بنویس…"></textarea>
         <button class="btn btn-primary" id="answerSend">ثبت پاسخ</button>
       </div>`;
+    $('#answerChannel').innerHTML = opts
+      ? `<option value="">کانال را انتخاب کن…</option>${opts}`
+      : '<option value="">کانالی برای انتخاب نیست</option>';
     $('#answerSend').addEventListener('click', async () => {
+      const chId = $('#answerChannel').value;
       const msg = $('#answerMsg').value.trim();
-      const link = $('#answerLink').value.trim();
-      if (!msg) { alert('متن پاسخ را بنویسید.'); return; }
-      if (link && !/^https?:\/\/.+\..+/.test(link)) { alert('لینک کانال معتبر نیست.'); return; }
+      if (!chId) { alert('کانال را انتخاب کن.'); return; }
       const btn = $('#answerSend');
       btn.disabled = true;
       btn.textContent = 'در حال ثبت…';
@@ -494,10 +503,8 @@
         await fetch(`${CFG.API_URL}/need_answers`, {
           method: 'POST',
           headers: { ...HEADERS, 'Content-Type': 'application/json' },
-          body: JSON.stringify([{ need_id: Number(id), message: msg, visitor: s.user.display_name || 'کاربر ایتا', channel_id: null }]),
+          body: JSON.stringify([{ need_id: Number(id), message: msg || null, visitor: s.user.display_name || 'کاربر ایتا', channel_id: Number(chId) }]),
         });
-        $('#answerMsg').value = '';
-        $('#answerLink').value = '';
         btn.textContent = 'ثبت شد ✓';
         await renderNeedDetail(id);
         loadAnswerCounts().then(renderNeeds).catch(() => {});
@@ -507,6 +514,24 @@
         btn.textContent = 'ثبت پاسخ';
       }
     });
+  }
+
+  // کارت پاسخ عین ویترینم: آواتار و نام کانال + متن + «مشاهده کانال ←»
+  function renderAnswerItem(a, ch) {
+    if (!ch) return '<div class="answer-item"><p class="answer-item__msg">کانال مرتبط با این پاسخ در دسترس نیست.</p></div>';
+    const avatar = ch.avatar_url
+      ? `<div class="answer-item__avatar"><img src="${esc(ch.avatar_url)}" alt=""></div>`
+      : `<div class="answer-item__avatar answer-item__avatar--char">${esc((ch.avatar_char || ch.name || '؟').trim().charAt(0))}</div>`;
+    return `
+      <div class="answer-item">
+        <div class="answer-item__head">
+          ${avatar}
+          <span class="answer-item__name">${esc(ch.name)}</span>
+          <span class="answer-item__time">${when(a.created_at)}</span>
+        </div>
+        ${a.message ? `<div class="answer-item__msg">${esc(a.message)}</div>` : ''}
+        <a class="answer-item__go" href="#channel/${ch.id}">مشاهده کانال ←</a>
+      </div>`;
   }
 
   async function renderNeeds() {

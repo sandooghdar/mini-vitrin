@@ -159,11 +159,12 @@ def fetch_page_html(username):
 
 
 def members_from_html(html):
-    """تعداد اعضا از HTML صفحهٔ وب ایتا (fallback وقتی get_info خطا داد)."""
+    """تعداد اعضا از HTML صفحهٔ وب ایتا (fallback وقتی get_info خطا داد).
+    صفحهٔ کانال «عضو» می‌گوید و صفحهٔ پیوستن گروه (joinchat) «دنبال‌کننده»."""
     m = (
         re.search(r'etme_channel_info_members[^>]*>\s*<span[^>]*>([^<]+)<', html)
         or re.search(r'etme_channel_info_members[^>]*>\s*([^\s<]+)', html)
-        or re.search(r'([\d۰-۹٠-٩.,]+\s*(?:هزار|میلیون)?)\s*(?:عضو|member)', html)
+        or re.search(r'([\d۰-۹٠-٩.,]+\s*(?:هزار|میلیون)?)\s*(?:عضو|دنبال‌کننده|member|follower)', html)
     )
     return to_int(m.group(1)) if m else None
 

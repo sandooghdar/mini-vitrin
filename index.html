@@ -191,8 +191,16 @@
   .answer-form { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 12px; margin-top: 12px; }
   .answer-form h3 { font-size: 14px; margin: 0 0 8px; }
   .answer-form textarea { width: 100%; min-height: 70px; border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; font-family: inherit; font-size: 13px; resize: vertical; box-sizing: border-box; }
-  .answer-form input { width: 100%; border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; font-family: inherit; font-size: 13px; margin-top: 8px; box-sizing: border-box; }
-  .answer-form .btn-primary { margin-top: 8px; }
+  .answer-form input, .answer-form select { width: 100%; border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; font-family: inherit; font-size: 13px; margin-top: 4px; background: #fff; box-sizing: border-box; }
+  .answer-form__label { display: block; font-size: 12px; font-weight: 700; margin-top: 10px; }
+  .answer-form .btn-primary { margin-top: 10px; }
+  /* کارت پاسخ (الگوی ویترینم) */
+  .answer-item__avatar { width: 34px; height: 34px; border-radius: 5px; overflow: hidden; background: var(--surface); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 700; color: var(--primary); }
+  .answer-item__avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .answer-item__name { font-size: 13px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .answer-item__time { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+  .answer-item__msg { font-size: 13px; color: var(--text-2, #374151); line-height: 1.7; margin: 6px 0; white-space: pre-wrap; }
+  .answer-item__go { display: inline-block; font-size: 12px; font-weight: 700; color: var(--primary); text-decoration: none; }
 
   /* ── پاسپورت کانال (الگوی channel.html ویترینم) ── */
   .back-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); margin-bottom: 12px; text-decoration: none; }
@@ -468,6 +476,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=10"></script>
 <script src="auth.js?v=10"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
