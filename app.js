@@ -430,9 +430,35 @@
   // کانال منتخب خانه: بیشترین رأی (الگوی «کانال منتخب هفته» ویترینم)
   // کارت بزرگ «کانال منتخب» (بازطراحی ۰.۳۲) — کلاس ch-card را هم دارد تا
   // کلیک یکتا و ناوبری همان مسیر همیشگی را برود.
+  // شمار عضو به سبک طرح مرجع: ۱۷.۴K
+  function fmtMembers(n) {
+    if (n >= 1000) return faDigits(String(Math.round(n / 100) / 10)) + 'K';
+    return faDigits(n);
+  }
+
+  // تصویر جایگزین پنل عکس کانال (تا رسیدن تصاویر اختصاصی): منظر شهر هم‌خانوادهٔ سربرگ
+  function featScene() {
+    return `<svg viewBox="0 0 300 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g fill="rgba(255,255,255,.20)">
+        <rect x="20" y="120" width="34" height="120"/><rect x="62" y="88" width="26" height="152"/>
+        <rect x="96" y="130" width="40" height="110"/><rect x="144" y="66" width="30" height="174"/>
+        <rect x="182" y="110" width="36" height="130"/><rect x="226" y="140" width="28" height="100"/>
+        <rect x="262" y="100" width="24" height="140"/>
+      </g>
+      <g fill="rgba(4,62,55,.32)">
+        <rect x="0" y="182" width="300" height="58"/>
+        <rect x="40" y="152" width="20" height="30"/><rect x="120" y="162" width="26" height="20"/>
+        <rect x="210" y="152" width="22" height="30"/>
+      </g>
+      <circle cx="250" cy="44" r="20" fill="rgba(255,255,255,.25)"/>
+      <circle cx="60" cy="38" r="14" fill="rgba(255,255,255,.16)"/>
+    </svg>`;
+  }
+
   function featuredCard(c) {
     const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280' };
     const members = Number(c.member_count || 0);
+    const handle = (c.link || '').trim().replace(/^https?:\/\/[^/]+\//, '').replace(/^@/, '');
     const avatar = (c.avatar_url || '').trim()
       ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
       : esc(c.avatar_char || (c.name || 'ک').slice(0, 1));
@@ -440,18 +466,23 @@
       ? `<span class="vtick" title="تأییدشده توسط ایتا">${icon('check')}</span>` : '';
     return `
       <div class="feat-card ch-card" data-cat="${esc(c.category || '')}" data-id="${c.id}">
-        <div class="feat-body">
-          <div class="ch-name-row"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
+        <div class="feat-info" style="--fc:${cat.color};--fcring:${cat.color}22">
+          <div class="feat-logo">${avatar}</div>
+          <div class="ch-name-row" style="margin-top:8px"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
+          ${handle ? `<div class="feat-handle" dir="ltr">@${esc(handle)}</div>` : ''}
+          ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 120))}</div>` : ''}
           <div class="feat-chips">
-            ${members ? `<span class="feat-chip">${faDigits(members)} عضو</span>` : ''}
-            <span class="feat-chip">کانال</span>
+            <span class="feat-chip">${esc(cat.label)}</span>
+            ${members ? `<span class="feat-chip">${fmtMembers(members)} عضو</span>` : ''}
           </div>
-          ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 140))}</div>` : ''}
           <div class="feat-cta">مشاهده کانال ←</div>
         </div>
-        <div class="feat-visual" style="background:linear-gradient(160deg,${cat.color},${cat.color}B8);--fc:${cat.color}">
-          <div class="feat-visual__avatar">${avatar}</div>
-          <span class="feat-visual__cat">${esc(cat.label)}</span>
+        <div class="feat-photo" style="background:linear-gradient(165deg,${cat.color},${cat.color}99)">
+          ${featScene()}
+          <div class="feat-photo__shade"></div>
+          <div class="feat-photo__label"><span>${esc(c.name)} ${vtick}</span><span>${members ? fmtMembers(members) + ' عضو' : ''}</span></div>
+          <button type="button" class="feat-nav feat-nav--prev" data-step="-1" aria-label="اسلاید قبلی">›</button>
+          <button type="button" class="feat-nav feat-nav--next" data-step="1" aria-label="اسلاید بعدی">‹</button>
         </div>
       </div>`;
   }
@@ -476,11 +507,35 @@
     const track = box.querySelector('.feat-track');
     const dots = box.querySelectorAll('.feat-dots span');
     if (track && dots.length > 1) {
+      // RTL: scrollLeft منفی است؛ شمارهٔ اسلاید از قدرمطلق فاصلهٔ پیمایش
       track.addEventListener('scroll', () => {
-        const i = Math.round(track.scrollLeft / (track.scrollWidth / dots.length));
+        const i = Math.round(Math.abs(track.scrollLeft) / track.clientWidth);
         dots.forEach((d, j) => d.classList.toggle('on', j === Math.min(Math.max(i, 0), dots.length - 1)));
       }, { passive: true });
     }
+  }
+
+  // بازار نیاز در خانه: یک بنر تمام‌عرض در هر اسلاید + نقطه‌های ناوبری (طرح مرجع)
+  function renderNeedPreview() {
+    const prev = $('#needPreview');
+    if (!prev) return;
+    const paint = () => {
+      const list = (state.needs || []).slice(0, 3);
+      if (!list.length) { prev.innerHTML = '<div class="empty">هنوز نیازی ثبت نشده است</div>'; return; }
+      prev.innerHTML = `<div class="feat-track need-track">${list.map((n) => `<div class="need-slide">${needCard(n)}</div>`).join('')}</div>
+        <div class="feat-dots">${list.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
+      const track = prev.querySelector('.feat-track');
+      const dots = prev.querySelectorAll('.feat-dots span');
+      if (track && dots.length > 1) {
+        track.addEventListener('scroll', () => {
+          const i = Math.round(Math.abs(track.scrollLeft) / track.clientWidth);
+          dots.forEach((d, j) => d.classList.toggle('on', j === Math.min(Math.max(i, 0), dots.length - 1)));
+        }, { passive: true });
+      }
+    };
+    if (state.needs) paint();
+    else loadNeeds().then(() => { if (currentView() === 'home') paint(); })
+      .catch(() => { prev.innerHTML = ''; });
   }
 
   function filteredChannels() {
@@ -894,18 +949,7 @@
       renderFeatured();
       renderCatChips();
       renderBusinesses();
-      const prev = $('#needPreview');
-      if (state.needs) {
-        prev.innerHTML = state.needs.slice(0, 3).map(needCard).join('') ||
-          '<div class="empty">هنوز نیازی ثبت نشده است</div>';
-      } else {
-        loadNeeds().then(() => {
-          if (currentView() === 'home') {
-            prev.innerHTML = state.needs.slice(0, 3).map(needCard).join('') ||
-              '<div class="empty">هنوز نیازی ثبت نشده است</div>';
-          }
-        }).catch(() => { prev.innerHTML = ''; });
-      }
+      renderNeedPreview();
     }
     if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
     if (v === 'groups') { renderCatChips(); renderGroups(); }
@@ -1259,6 +1303,19 @@
         try { W.openEitaaLink(link); } catch (err) { window.open(link, '_blank', 'noopener'); }
       } else {
         window.open(link, '_blank', 'noopener');
+      }
+      return;
+    }
+    // فلش‌های ناوبری کارت کانال منتخب — قبل از دستگیرهٔ کارت، با توقف انتشار
+    const featNav = e.target.closest('.feat-nav');
+    if (featNav) {
+      e.stopPropagation();
+      const track = featNav.closest('.feat-track');
+      if (track && track.children.length > 1) {
+        const w = track.children[0].getBoundingClientRect().width || track.clientWidth;
+        const cur = Math.round(Math.abs(track.scrollLeft) / w);
+        const target = Math.min(Math.max(cur + Number(featNav.dataset.step || 0), 0), track.children.length - 1);
+        track.scrollTo({ left: -target * w, behavior: 'smooth' }); // RTL: اسلاید بعدی سمت چپ
       }
       return;
     }
