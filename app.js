@@ -900,7 +900,10 @@
       if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
-        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        // return=minimal: جدول ثبت‌ها سیاست SELECT برای anon ندارد و خواندنِ
+        // ردیف برگشتی (return=representation) خطای ۴۰۱ می‌دهد؛ کد تأیید همین‌جا
+        // ساخته می‌شود و نیازی به ردیف برگشتی نیست.
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
         body: JSON.stringify([row]),
       });
       if (res.status === 201) {
