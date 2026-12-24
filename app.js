@@ -26,6 +26,10 @@
     check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
     user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
     heart:         '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
+    share:         '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="5.5" r="2.4"/><circle cx="17.5" cy="18.5" r="2.4"/><path d="m8.2 10.8 7.1-4.2M8.2 13.2l7.1 4.2"/></svg>',
+    bookmark:      '<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4-6.5 4V4.5a1 1 0 0 1 1-1Z"/></svg>',
+    star:          '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6z"/></svg>',
+    trash:         '<svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>',
   };
   const icon = (name) => ICONS[name] || ICONS.store;
 
@@ -170,6 +174,10 @@
     const parts = (location.hash || '').slice(1).split('/');
     return parts[0] === 'need' && parts[1] ? parts[1] : null;
   }
+  function currentBizId() {
+    const parts = (location.hash || '').slice(1).split('/');
+    return parts[0] === 'biz' && parts[1] ? parts[1] : null;
+  }
   function navigate(v) {
     if (currentView() === v.split('/')[0]) { render(); return; }
     location.hash = v;
@@ -182,9 +190,68 @@
     });
   }
 
-  // ── داده‌ها (کش در حافظهٔ صفحه؛ هیچ تایمر یا واکشی خودکار) ──
-  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null, needCat: null, needQ: '', answerCounts: null, adText: null };
+  // ── ذخیرهٔ کارت (بوکمارک) و اشتراک‌گذاری — خواستهٔ کاربر نسخهٔ ۰.۳۰ ──
+  // دکمه‌ها فقط داخل نمای بازشدهٔ کارت دیده می‌شوند (نه روی کارت داشبورد)؛
+  // ذخیره‌شده‌ها در پروفایل (تب «من» → «ذخیره‌شده‌های من») فهرست می‌شوند.
+  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null, needCat: null, needQ: '', answerCounts: null, adText: null, bookmarks: null };
 
+  async function loadBookmarks(force) {
+    if (state.bookmarks && !force) return state.bookmarks;
+    try {
+      state.bookmarks = await rest(
+        `bookmarks?select=id,entity_type,entity_id,entity_title,created_at&visitor=eq.${encodeURIComponent(visitorId())}&order=id.desc&limit=100`
+      );
+    } catch (e) { state.bookmarks = state.bookmarks || []; }
+    return state.bookmarks;
+  }
+  function isBookmarked(type, id) {
+    return (state.bookmarks || []).some((b) => b.entity_type === type && String(b.entity_id) === String(id));
+  }
+  // برگشت true = الان ذخیره شد، false = برداشته شد (۴۰۹ یعنی قبلاً ذخیره بوده)
+  async function toggleBookmark(type, id, title) {
+    const v = visitorId();
+    if (isBookmarked(type, id)) {
+      const res = await fetch(
+        `${CFG.API_URL}/bookmarks?visitor=eq.${encodeURIComponent(v)}&entity_type=eq.${type}&entity_id=eq.${encodeURIComponent(id)}`,
+        { method: 'DELETE', headers: HEADERS }
+      );
+      if (!res.ok && res.status !== 404) throw new Error('HTTP ' + res.status);
+      state.bookmarks = (state.bookmarks || []).filter((b) => !(b.entity_type === type && String(b.entity_id) === String(id)));
+      return false;
+    }
+    const res = await fetch(`${CFG.API_URL}/bookmarks`, {
+      method: 'POST',
+      headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify([{ visitor: v, entity_type: type, entity_id: Number(id), entity_title: title || null }]),
+    });
+    if (!res.ok && res.status !== 201 && res.status !== 409) throw new Error('HTTP ' + res.status);
+    state.bookmarks = state.bookmarks || [];
+    if (!isBookmarked(type, id)) {
+      state.bookmarks.unshift({ visitor: v, entity_type: type, entity_id: Number(id), entity_title: title || null, created_at: new Date().toISOString() });
+    }
+    return true;
+  }
+  // دکمهٔ ذخیره داخل نمای بازشدهٔ کارت (پاسپورت کانال، جزئیات نیاز، جزئیات کسب‌وکار)
+  function bookmarkBtn(type, id, title) {
+    const saved = isBookmarked(type, id);
+    return `<button class="act-btn bm-btn ${saved ? 'saved' : ''}" data-type="${type}" data-id="${id}" data-title="${esc(title || '')}" title="${saved ? 'حذف از ذخیره‌شده‌ها' : 'ذخیره'}">${icon('bookmark')}<span>${saved ? 'ذخیره شد' : 'ذخیره'}</span></button>`;
+  }
+  // دکمهٔ اشتراک‌گذاری: لینک عمومی کارت را می‌فرستد (یا کپی می‌کند)
+  async function shareCard(hashPath, name) {
+    const url = location.origin + location.pathname + '#' + hashPath;
+    const text = `${name} در ویترین مینی`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'ویترین مینی', text, url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text + ' — ' + url); toast('لینک کپی شد'); }
+    catch (e) { toast('اشتراک‌گذاری ممکن نشد'); }
+  }
+  function shareBtn(hashPath, name) {
+    return `<button class="act-btn share-btn" data-path="${esc(hashPath)}" data-name="${esc(name || '')}" title="اشتراک‌گذاری">${icon('share')}<span>اشتراک‌گذاری</span></button>`;
+  }
+
+  // ── REST مستقیم (خواندن عمومی — رایگان، بدون Function) ──
   // کلیک یکتا (الگوی ویترینم): از تابع channel_click_stats در دیتابیس
   async function loadClickStats() {
     if (state.clicks) return state.clicks;
@@ -262,7 +329,7 @@
   async function loadBusinesses() {
     if (state.businesses) return state.businesses;
     try {
-      const rows = await rest('businesses?select=name,text,icon,link,category&status=eq.approved&order=id.asc&limit=12');
+      const rows = await rest('businesses?select=id,name,text,icon,link,category,created_at&status=eq.approved&order=id.desc&limit=50');
       if (rows.length) { state.businesses = rows; return state.businesses; }
     } catch (e) { /* پشتیبان */ }
     state.businesses = CFG.BUSINESSES;
@@ -415,16 +482,20 @@
   }
 
   function renderBusinesses() {
-    $('#bizList').innerHTML = (state.businesses || CFG.BUSINESSES).map(bizCard).join('');
+    const list = state.businesses || CFG.BUSINESSES;
+    // خواستهٔ کاربر ۰.۳۰: داشبورد از هر بخش فقط ۳ کارتِ تازه‌ترین
+    // (الگوریتم نمایش در آینده بر اساس سیاست سایت عوض می‌شود)
+    $('#bizList').innerHTML = list.slice(0, 3).map(bizCard).join('');
   }
 
   // کارت کسب‌وکار: آیکون و رنگ از دسته‌بندی (هویت هر کارت)، ارتفاع ثابت
+  // کارت‌های REST شناسه دارند و کلیک رویشان نمای بازشدهٔ کارت را می‌گشاید
   function bizCard(b) {
     const cat = CFG.CATEGORIES[b.category];
     const ic = cat ? cat.icon : (b.icon in ICONS ? b.icon : 'store');
     const color = cat ? cat.color : '#6B7280';
     return `
-      <div class="biz-card" style="border-inline-start:3px solid ${color}">
+      <div class="biz-card" ${b.id ? `data-id="${b.id}"` : ''} style="border-inline-start:3px solid ${color}">
         <div class="biz-icon" style="color:${color};background:${color}1A">${icon(ic)}</div>
         <div class="biz-body"><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
       </div>`;
@@ -467,6 +538,7 @@
       if (!n) { box.innerHTML = '<div class="empty">نیاز پیدا نشد</div>'; return; }
     }
     const cat = CFG.CATEGORIES[n.category] || { label: 'سایر', color: '#6B7280' };
+    await loadBookmarks();
     box.innerHTML = `
       <article class="need-card" data-cat="${esc(n.category || 'news')}">
         <div class="need-card__top">
@@ -477,6 +549,10 @@
         <div class="need-card__meta">
           ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
           <span>${icon('clock')} ${when(n.created_at)}</span>
+        </div>
+        <div class="detail-actions">
+          ${shareBtn('need/' + n.id, n.title)}
+          ${bookmarkBtn('need', n.id, n.title)}
         </div>
       </article>
       <div class="need-answers">
@@ -633,7 +709,7 @@
     if (base >= 100) return { text: 'استوار' };
     return { text: 'نوپا' };
   }
-  function renderPassport() {
+  async function renderPassport() {
     const box = $('#passportBox');
     if (!box) return;
     const id = currentChannelId();
@@ -646,6 +722,7 @@
     }
     const c = state.channels.find((x) => String(x.id) === String(id));
     if (!c) { box.innerHTML = '<div class="empty">کانال یافت نشد</div>'; return; }
+    await loadBookmarks();
     const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280', icon: 'store' };
     const kindLabel = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول' }[c.kind] || '';
     const members = Number(c.member_count || 0);
@@ -689,6 +766,10 @@
             <span class="btn-vote ${voted ? 'voted' : ''}" data-id="${c.id}" title="رأی با قلب">${icon('heart')} ${faDigits(votes)}</span>
             <button class="btn-go" data-id="${c.id}" data-link="${esc(c.link)}">مشاهده کانال در ایتا</button>
           </div>
+          <div class="detail-actions">
+            ${shareBtn('channel/' + c.id, c.name)}
+            ${bookmarkBtn('channel', c.id, c.name)}
+          </div>
           <div class="passport__link">${esc(c.link)}</div>
         </div>
       </div>`;
@@ -727,16 +808,63 @@
     if (v === 'account') renderAccount();
     if (v === 'channel') { loadClickStats().then(renderPassport); }
     if (v === 'need') renderNeedDetail(currentNeedId());
-    if (v === 'biz') renderBizPage();
+    if (v === 'biz') { if (currentBizId()) renderBizDetail(currentBizId()); else renderBizPage(); }
   }
 
   // صفحهٔ کسب‌وکار: فهرست کامل از REST (رایگان) + راه ثبت
+  // کسب‌وکار هفته: چرخش خودکار روی همهٔ کسب‌وکارهای فعال؛ هر هفته (۷ روز)
+  // یکی دیگر، به‌ترتیب تازگی — انگیزهٔ ثبت و ماندن (ایدهٔ دستیار، تأیید کاربر)
+  function bizOfWeek(list) {
+    if (!list.length) return null;
+    const week = Math.floor(Date.now() / (7 * 86400000));
+    return list[week % list.length];
+  }
   function renderBizPage() {
     const box = $('#bizPageList');
     const list = state.businesses || CFG.BUSINESSES;
-    box.innerHTML = list.length
+    const w = bizOfWeek(list);
+    const featured = w ? `
+      <div class="biz-week">
+        <div class="biz-week__badge">${icon('star')} کسب‌وکار هفته</div>
+        ${bizCard(w)}
+      </div>` : '';
+    box.innerHTML = featured + (list.length
       ? list.map(bizCard).join('')
-      : '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>';
+      : '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>');
+  }
+
+  // نمای بازشدهٔ کارت کسب‌وکار (#biz/<id>): اطلاعات کامل + اشتراک‌گذاری + ذخیره
+  async function renderBizDetail(id) {
+    const box = $('#bizPageList');
+    let b = (state.businesses || []).find((x) => String(x.id) === String(id));
+    if (!b) {
+      box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
+      try {
+        b = (await rest(`businesses?select=id,name,text,icon,link,category,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
+      } catch (e) { /* پیام پایین می‌آید */ }
+      if (!b) { box.innerHTML = '<div class="empty">این کسب‌وکار پیدا نشد</div>'; return; }
+    }
+    const cat = CFG.CATEGORIES[b.category];
+    const ic = cat ? cat.icon : (b.icon in ICONS ? b.icon : 'store');
+    const color = cat ? cat.color : '#6B7280';
+    await loadBookmarks();
+    box.innerHTML = `
+      <div class="detail-card" style="border-top:3px solid ${color}">
+        <div class="detail-head">
+          <div class="biz-icon" style="color:${color};background:${color}1A">${icon(ic)}</div>
+          <div class="detail-head__txt">
+            <h2>${esc(b.name)}</h2>
+            ${cat ? `<span class="chip" style="color:${color};background:${color}1A">${esc(cat.label)}</span>` : ''}
+          </div>
+        </div>
+        <p class="detail-text">${esc(b.text)}</p>
+        ${b.created_at ? `<p class="detail-date">ثبت‌شده در ${faDate(b.created_at)}</p>` : ''}
+        <div class="detail-actions">
+          ${shareBtn('biz/' + b.id, b.name)}
+          ${bookmarkBtn('business', b.id, b.name)}
+        </div>
+        ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}" target="_blank" rel="noopener">مشاهده در ایتا</a>` : ''}
+      </div>`;
   }
 
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده + نیازهای من (REST رایگان) ──
@@ -760,6 +888,10 @@
         <div class="section">
           <div class="section-head"><h2>ثبت‌های من</h2></div>
           <div id="mySubsBox"><div class="loading">در حال بارگذاری…</div></div>
+        </div>
+        <div class="section">
+          <div class="section-head"><h2>ذخیره‌شده‌های من</h2></div>
+          <div id="myBookmarksBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
       // نیازهای من: خواندن مستقیم از REST (رایگان، صفر invocation)
@@ -803,6 +935,24 @@
           : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
       } catch (e) {
         $('#mySubsBox').innerHTML = '<div class="empty">دریافت ثبت‌های تو ناموفق بود</div>';
+      }
+      // ذخیره‌شده‌های من: بوکمارک‌های کاربر (REST رایگان؛ الگوی رأی/کلیک با visitor)
+      try {
+        const bms = await loadBookmarks(true);
+        const typeLabel = { channel: 'کانال', need: 'نیاز', business: 'کسب‌وکار' };
+        $('#myBookmarksBox').innerHTML = (bms || []).length
+          ? bms.map((b) => `
+              <div class="mysub-item">
+                <div class="mysub-row">
+                  <b>${esc(b.entity_title || 'بدون عنوان')}</b>
+                  <span class="chip" style="background:#F1F5F9;color:#475569">${typeLabel[b.entity_type] || esc(b.entity_type)}</span>
+                  <button class="bm-del" data-type="${esc(b.entity_type)}" data-id="${esc(b.entity_id)}" title="حذف از ذخیره‌شده‌ها">${icon('trash')}</button>
+                </div>
+                <a class="bm-open" href="#${b.entity_type === 'business' ? 'biz' : esc(b.entity_type)}/${esc(b.entity_id)}">مشاهده کارت</a>
+              </div>`).join('')
+          : '<div class="empty">هنوز چیزی ذخیره نکرده‌ای؛ داخل کارت‌ها دکمهٔ «ذخیره» را بزن</div>';
+      } catch (e) {
+        $('#myBookmarksBox').innerHTML = '<div class="empty">دریافت ذخیره‌شده‌ها ناموفق بود</div>';
       }
       return;
     }
@@ -1009,6 +1159,37 @@
       navigate('channel/' + card.dataset.id);
       return;
     }
+    // کلیک روی کارت کسب‌وکار → نمای بازشدهٔ کارت (خواستهٔ کاربر ۰.۳۰)
+    const bizEl = e.target.closest('.biz-card[data-id]');
+    if (bizEl) {
+      navigate('biz/' + bizEl.dataset.id);
+      return;
+    }
+    // دکمهٔ اشتراک‌گذاری — فقط داخل نمای بازشدهٔ کارت
+    const shareEl = e.target.closest('.share-btn');
+    if (shareEl) {
+      e.stopPropagation();
+      shareCard(shareEl.dataset.path, shareEl.dataset.name);
+      return;
+    }
+    // دکمهٔ ذخیره (بوکمارک) — فقط داخل نمای بازشدهٔ کارت
+    const bmEl = e.target.closest('.bm-btn');
+    if (bmEl) {
+      e.stopPropagation();
+      toggleBookmark(bmEl.dataset.type, bmEl.dataset.id, bmEl.dataset.title)
+        .then((saved) => { toast(saved ? 'ذخیره شد' : 'از ذخیره‌شده‌ها برداشته شد'); render(); })
+        .catch(() => toast('ثبت نشد؛ دوباره تلاش کن'));
+      return;
+    }
+    // حذف بوکمارک از پروفایل
+    const bmDel = e.target.closest('.bm-del');
+    if (bmDel) {
+      e.stopPropagation();
+      toggleBookmark(bmDel.dataset.type, bmDel.dataset.id, null)
+        .then(() => renderAccount())
+        .catch(() => toast('حذف نشد؛ دوباره تلاش کن'));
+      return;
+    }
     const chip = e.target.closest('.cat-chip[data-cat]'); // فقط چیپ دسته‌ها؛ چیپ‌های نیازها data-needcat دارند
     if (chip) {
       state.cat = chip.dataset.cat || null;
@@ -1155,7 +1336,11 @@
   window.VMiniAuth.syncEitaaSession().then(() => { if (currentView() === 'account') renderAccount(); }).catch(() => {});
   // واکشی اولیه — هر داده فقط یک‌بار در هر بازدید
   loadSlides().then(renderSlides).catch(() => {});
-  loadBusinesses().then(renderBusinesses).catch(() => {});
+  loadBusinesses().then(() => {
+    renderBusinesses();
+    // اگر کاربر روی صفحهٔ کسب‌وکار بود، فهرست واقعی جای پشتیبان بنشیند
+    if (currentView() === 'biz' && !currentBizId()) renderBizPage();
+  }).catch(() => {});
   loadChannels().then(() => { if (currentView() === 'cats') renderCats(); })
     .catch(() => toast('دریافت کانال‌ها ناموفق بود'));
 })();
