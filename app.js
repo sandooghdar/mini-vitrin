@@ -672,7 +672,12 @@
     // تنوع بصری: کارت‌های با شناسهٔ فرد، صحنه آینه می‌شود تا دو کارت هم‌موضوع یکسان دیده نشوند
     const body = b.id && Number(b.id) % 2 === 1 ? `<g transform="translate(400,0) scale(-1,1)">${s.body}</g>` : s.body;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${s.g[0]}"/><stop offset="1" stop-color="${s.g[1]}"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>${body}</svg>`;
-    return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" loading="lazy">`;
+    const fallback = `data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
+    // عکس واقعی کسب‌وکار (assets/biz/<id>.jpg) اول؛ اگر فایل نبود، تصویرسازی خودکار همان صحنه می‌ماند — بدون تصویر ساختگی یا تکراری
+    if (b.id) {
+      return `<img src="assets/biz/${b.id}.jpg" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallback}'">`;
+    }
+    return `<img src="${fallback}" alt="" loading="lazy">`;
   }
   function bizCard(b) {
     const cat = CFG.CATEGORIES[b.category];
