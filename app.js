@@ -494,6 +494,32 @@
       </div>`;
   }
 
+  // نقطه‌های وضعیت هر اسلایدر: شمارهٔ اسلاید از قدرمطلق فاصلهٔ پیمایش (RTL منفی است)
+  function bindDots(track, dots) {
+    if (!track || !dots || !dots.length) return;
+    track.addEventListener('scroll', () => {
+      const w = (track.children[0] ? track.children[0].getBoundingClientRect().width : 0) || track.clientWidth;
+      if (!w) return;
+      const i = Math.min(Math.max(Math.round(Math.abs(track.scrollLeft) / w), 0), dots.length - 1);
+      dots.forEach((d, j) => d.classList.toggle('on', j === i));
+    }, { passive: true });
+  }
+
+  // چرخش خودکار اسلایدر: هر ms میلی‌ثانیه یک اسلاید؛ لمس، چرخش را ۴ ثانیه مکث می‌کند
+  function autoSlide(track, n, ms) {
+    if (!track || n < 2) return;
+    let paused = false;
+    track.addEventListener('touchstart', () => { paused = true; }, { passive: true });
+    track.addEventListener('touchend', () => { setTimeout(() => { paused = false; }, 4000); }, { passive: true });
+    setInterval(() => {
+      if (paused || track.offsetParent === null) return;
+      const w = (track.children[0] ? track.children[0].getBoundingClientRect().width : 0) || track.clientWidth;
+      if (!w) return;
+      const cur = Math.round(Math.abs(track.scrollLeft) / w);
+      track.scrollTo({ left: -((cur + 1) % n) * w, behavior: 'smooth' }); // RTL: اسلاید بعدی سمت چپ
+    }, ms);
+  }
+
   function renderFeatured() {
     const box = $('#featuredBox');
     if (!box) return;
@@ -503,23 +529,18 @@
         .catch(() => { box.innerHTML = ''; });
       return;
     }
-    // سه کانال برتر بر پایهٔ رأی — اسلایدر با نقطهٔ ناوبری (بازطراحی ۰.۳۲)
+    // پنج کانال برتر بر پایهٔ رأی — اسلایدر خودکار + کشیدنی (خواستهٔ کاربر)
     const top = [...(state.channels || [])]
       .filter((c) => c.kind !== 'group')
       .sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))
-      .slice(0, 3);
+      .slice(0, 5);
     if (!top.length) { box.innerHTML = '<div class="empty">هنوز کانالی تأیید نشده است</div>'; return; }
     box.innerHTML = `<div class="feat-track">${top.map(featuredCard).join('')}</div>
       <div class="feat-dots">${top.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
     const track = box.querySelector('.feat-track');
     const dots = box.querySelectorAll('.feat-dots span');
-    if (track && dots.length > 1) {
-      // RTL: scrollLeft منفی است؛ شمارهٔ اسلاید از قدرمطلق فاصلهٔ پیمایش
-      track.addEventListener('scroll', () => {
-        const i = Math.round(Math.abs(track.scrollLeft) / track.clientWidth);
-        dots.forEach((d, j) => d.classList.toggle('on', j === Math.min(Math.max(i, 0), dots.length - 1)));
-      }, { passive: true });
-    }
+    bindDots(track, dots);
+    autoSlide(track, top.length, 4000);
   }
 
   // بازار نیاز در خانه: یک بنر تمام‌عرض در هر اسلاید + نقطه‌های ناوبری (طرح مرجع)
@@ -595,7 +616,13 @@
     const list = state.businesses || CFG.BUSINESSES;
     // خواستهٔ کاربر ۰.۳۰: داشبورد از هر بخش فقط ۳ کارتِ تازه‌ترین
     // (الگوریتم نمایش در آینده بر اساس سیاست سایت عوض می‌شود)
-    $('#bizList').innerHTML = `<div class="biz-slider">${list.slice(0, 3).map(bizCard).join('')}</div>`;
+    // خواستهٔ کاربر ۰.۳۹: کاروسل تمام‌عرض یک‌کارت با اسلاید نرم + نقطه‌ها + چرخش خودکار
+    const top = list.slice(0, 3);
+    $('#bizList').innerHTML = `<div class="biz-slider">${top.map(bizCard).join('')}</div>
+      <div class="feat-dots">${top.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
+    const track = $('#bizList').querySelector('.biz-slider');
+    bindDots(track, $('#bizList').querySelectorAll('.feat-dots span'));
+    autoSlide(track, top.length, 5000);
   }
 
   // کارت تصویری کسب‌وکار (گام نمونهٔ مرجع): تصویر بالا، نام و دسته پایین.
