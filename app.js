@@ -467,12 +467,16 @@
     return `
       <div class="feat-card ch-card" data-cat="${esc(c.category || '')}" data-id="${c.id}">
         <div class="feat-info" style="--fc:${cat.color};--fcring:${cat.color}22">
-          <div class="feat-logo">${avatar}</div>
-          <div class="ch-name-row" style="margin-top:8px"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
-          ${handle ? `<div class="feat-handle" dir="ltr">@${esc(handle)}</div>` : ''}
-          ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 120))}</div>` : ''}
+          <div class="feat-top">
+            <div class="feat-logo">${avatar}</div>
+            <div class="feat-top__txt">
+              <div class="ch-name-row"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
+              ${handle ? `<div class="feat-handle" dir="ltr">@${esc(handle)}</div>` : ''}
+              ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 120))}</div>` : ''}
+            </div>
+          </div>
           <div class="feat-chips">
-            <span class="feat-chip">${esc(cat.label)}</span>
+            <span class="feat-chip feat-chip--cat">${icon('pin')} ${esc(cat.label)}</span>
             ${members ? `<span class="feat-chip">${fmtMembers(members)} عضو</span>` : ''}
           </div>
           <div class="feat-cta">مشاهده کانال ←</div>
@@ -480,7 +484,10 @@
         <div class="feat-photo" style="background:linear-gradient(165deg,${cat.color},${cat.color}99)">
           ${featScene()}
           <div class="feat-photo__shade"></div>
-          <div class="feat-photo__label"><span>${esc(c.name)} ${vtick}</span><span>${members ? fmtMembers(members) + ' عضو' : ''}</span></div>
+          <div class="feat-photo__label">
+            <span>${esc(c.name)} ${vtick}</span>
+            ${members ? `<span class="feat-photo__sub"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.9-3 3-4.6 5.5-4.6s4.6 1.6 5.5 4.6"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.6c2.3.2 4.2 1.7 5 4.4"/></svg>${fmtMembers(members)} عضو</span>` : ''}
+          </div>
           <button type="button" class="feat-nav feat-nav--prev" data-step="-1" aria-label="اسلاید قبلی">›</button>
           <button type="button" class="feat-nav feat-nav--next" data-step="1" aria-label="اسلاید بعدی">‹</button>
         </div>
@@ -662,12 +669,15 @@
       : '<span class="need-card__answers">هنوز پاسخی نیست</span>';
     return `
       <article class="need-card" data-cat="${esc(n.category || 'news')}">
-        <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg class="need-card__leaf need-card__leaf--s" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 32 C2 18 12 8 30 4 C28 20 18 30 2 32 Z" fill="#86EFAC" opacity=".7"/></svg>
+        <svg class="need-card__leaf need-card__leaf--e" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 32 C2 18 12 8 30 4 C28 20 18 30 2 32 Z" fill="#86EFAC" opacity=".7"/></svg>
+        <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="14" y="12" width="30" height="44" rx="4"/>
-          <rect x="22" y="7" width="14" height="9" rx="3" fill="#fff" stroke="none"/>
-          <path d="M21 28 h16 M21 36 h16 M21 44 h10"/>
-          <path d="M50 34 l16 -9 v24 l-16 -9 z" fill="#fff" stroke="none"/>
-          <path d="M50 42 h-5"/>
+          <rect x="22" y="7" width="14" height="9" rx="3" fill="#C4B5FD" stroke="none"/>
+          <path d="M21 28 h16 M21 36 h16 M21 44 h10" stroke="#10B981"/>
+          <path d="M50 34 l16 -9 v24 l-16 -9 z" fill="#FBBF24" stroke="#F59E0B"/>
+          <path d="M50 42 h-5" stroke="#F59E0B"/>
+          <path d="M69 32 a8 8 0 0 1 0 10" stroke="#F59E0B" opacity=".7"/>
         </svg>
         <div class="need-card__top">
           <h3 class="need-card__title">${esc(n.title)}</h3>
