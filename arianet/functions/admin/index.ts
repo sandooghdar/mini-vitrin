@@ -28,6 +28,7 @@ const ACTIONS = [
   "listNeeds",
   "setNeedStatus",         // {id, status: open|closed}
   "deleteNeed",            // {id}
+  "setBusinessStatus",     // {id, status: approved|hidden}
 ];
 
 function json(body: unknown, status = 200): Response {
@@ -72,7 +73,7 @@ async function restDelete(REST: string, KEY: string, table: string, query: strin
   if (!res.ok) throw new Error(`rest delete ${table}: ${res.status} ${await res.text()}`);
 }
 
-// تأیید/رد ثبت: تأیید = کپی به channels + وضعیت approved
+// تأیید/رد ثبت: تأیید = کپی به channels (+ businesses اگر کسب‌وکار باشد) + وضعیت approved
 async function approveSubmission(REST: string, KEY: string, id: number, note: string | null): Promise<void> {
   const rows = await restSelect(REST, KEY, "channel_submissions", `id=eq.${id}&limit=1`);
   if (!rows.length) throw new Error("ثبت پیدا نشد");
@@ -84,6 +85,15 @@ async function approveSubmission(REST: string, KEY: string, id: number, note: st
       description: s.description, avatar_char: String(s.name || "ک").slice(0, 1),
       status: "approved",
     });
+  }
+  // کسب‌وکار: علاوه بر کانال، در جدول businesses هم ثبت می‌شود تا در تب کسب‌وکار دیده شود
+  if (s.kind === "business") {
+    const bizDup = await restSelect(REST, KEY, "businesses", `link=eq.${encodeURIComponent(String(s.link))}&limit=1`);
+    if (!bizDup.length) {
+      await restInsert(REST, KEY, "businesses", {
+        name: s.name, text: s.description || "", icon: "store", link: s.link, status: "approved",
+      });
+    }
   }
   await restPatch(REST, KEY, "channel_submissions", `id=eq.${id}`, {
     status: "approved", review_note: note, reviewed_at: new Date().toISOString(),
@@ -123,11 +133,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === "load") {
-      // یک فراخوانی به‌جای سه‌چهار فراخوانی: پنل همهٔ فهرست‌ها را یک‌جا می‌گیرد
-      const [subs, chans, needs] = await Promise.all([
+      // یک فراخوانی به‌جای چند فراخوانی: پنل همهٔ فهرست‌ها را یک‌جا می‌گیرد
+      const [subs, chans, needs, bizs] = await Promise.all([
         restSelect(REST, KEY, "channel_submissions", "select=*&order=created_at.desc&limit=100"),
         restSelect(REST, KEY, "channels", "select=*&order=id.desc&limit=200"),
         restSelect(REST, KEY, "needs", "select=*&order=id.desc&limit=200"),
+        restSelect(REST, KEY, "businesses", "select=*&order=id.asc&limit=200"),
       ]);
       const pending = subs.filter((s) => (s as Record<string, unknown>).status === "pending").length;
       const openNeeds = needs.filter((n) => (n as Record<string, unknown>).status === "open").length;
@@ -136,6 +147,7 @@ Deno.serve(async (req) => {
         submissions: subs,
         channels: chans,
         needs,
+        businesses: bizs,
         stats: { pendingSubmissions: pending, totalSubmissions: subs.length, channels: chans.length, openNeeds },
       });
     }
@@ -188,6 +200,14 @@ Deno.serve(async (req) => {
       const status = String(body.status);
       if (!Number.isFinite(id) || !["open", "closed"].includes(status)) return fail("bad_args", "آرگومان نامعتبر");
       await restPatch(REST, KEY, "needs", `id=eq.${id}`, { status });
+      return json({ ok: true });
+    }
+
+    if (action === "setBusinessStatus") {
+      const id = Number(body.id);
+      const status = String(body.status);
+      if (!Number.isFinite(id) || !["approved", "hidden"].includes(status)) return fail("bad_args", "آرگومان نامعتبر");
+      await restPatch(REST, KEY, "businesses", `id=eq.${id}`, { status });
       return json({ ok: true });
     }
 

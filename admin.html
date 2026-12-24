@@ -57,6 +57,7 @@
     <button class="active" data-tab="subs">ثبت‌ها</button>
     <button data-tab="chans">کانال‌ها</button>
     <button data-tab="needs">نیازها</button>
+    <button data-tab="bizs">کسب‌وکار</button>
   </div>
   <div class="row" style="margin-bottom:10px">
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
@@ -141,17 +142,29 @@
     </div>`;
   }
 
+  function bizRow(r) {
+    return `<div class="card">
+      <div class="name">${esc(r.name)}</div>
+      ${r.text ? `<div class="meta">${esc(r.text)}</div>` : ''}
+      ${r.link ? `<div class="meta" dir="ltr">${esc(r.link)}</div>` : ''}
+      <div class="row">
+        <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
+        <button class="btn-g" data-act="bizToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'approved' ? 'مخفی' : 'نمایش'}</button>
+      </div>
+    </div>`;
+  }
+
   let cache = null; // کش فهرست‌ها: هر «تازه‌سازی» فقط یک فراخوانی، جابه‌جایی تب رایگان
   async function fetchAll() {
     // مسیر کم‌مصرف: یک فراخوانی برای همهٔ فهرست‌ها؛ اگر تابع مستقر هنوز اکشن load را
     // ندارد، به فراخوانی‌های قدیمی برمی‌گردد (تا استقرار نسخهٔ تازه پنل نمی‌شکند)
     try {
       const d = await api('load');
-      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [] };
+      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [], businesses: d.businesses || [] };
     } catch (e) {
       if (!/ناشناخته|bad_action/.test(e.message || '')) throw e;
       const [s, c, n] = await Promise.all([api('listSubmissions'), api('listChannels'), api('listNeeds')]);
-      return { submissions: s.rows || [], channels: c.rows || [], needs: n.rows || [] };
+      return { submissions: s.rows || [], channels: c.rows || [], needs: n.rows || [], businesses: [] };
     }
   }
   async function load(force) {
@@ -163,6 +176,8 @@
         $('#list').innerHTML = d.submissions.length ? d.submissions.map(subRow).join('') : '<div class="card meta">ثبتی نیست</div>';
       } else if (tab === 'chans') {
         $('#list').innerHTML = d.channels.length ? d.channels.map(chanRow).join('') : '<div class="card meta">کانالی نیست</div>';
+      } else if (tab === 'bizs') {
+        $('#list').innerHTML = d.businesses.length ? d.businesses.map(bizRow).join('') : '<div class="card meta">کسب‌وکاری نیست</div>';
       } else {
         $('#list').innerHTML = d.needs.length ? d.needs.map(needRow).join('') : '<div class="card meta">نیازی نیست</div>';
       }
@@ -182,6 +197,7 @@
       if (act === 'chDel') { if (!confirm('کانال حذف شود؟')) { b.disabled = false; return; } await api('deleteChannel', { id }); }
       if (act === 'needToggle') await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' });
       if (act === 'needDel') { if (!confirm('نیاز حذف شود؟')) { b.disabled = false; return; } await api('deleteNeed', { id }); }
+      if (act === 'bizToggle') await api('setBusinessStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
       toast('انجام شد');
       load(true); // بعد از هر تغییر، فهرست تازه می‌شود (یک فراخوانی)
     } catch (err) { errBox(err.message); b.disabled = false; }

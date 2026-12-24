@@ -157,7 +157,7 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'groups', 'register', 'needs', 'account', 'channel', 'need'];
+  const VIEWS = ['home', 'cats', 'groups', 'register', 'needs', 'account', 'channel', 'need', 'biz'];
   function currentView() {
     const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
@@ -719,6 +719,20 @@
     if (v === 'account') renderAccount();
     if (v === 'channel') { loadClickStats().then(renderPassport); }
     if (v === 'need') renderNeedDetail(currentNeedId());
+    if (v === 'biz') renderBizPage();
+  }
+
+  // صفحهٔ کسب‌وکار: فهرست کامل از REST (رایگان) + راه ثبت
+  function renderBizPage() {
+    const box = $('#bizPageList');
+    const list = state.businesses || CFG.BUSINESSES;
+    box.innerHTML = list.length
+      ? list.map((b) => `
+          <div class="biz-card">
+            <div class="biz-icon">${icon(b.icon in ICONS ? b.icon : "store")}</div>
+            <div><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
+          </div>`).join('')
+      : '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>';
   }
 
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده + نیازهای من (REST رایگان) ──
