@@ -179,7 +179,10 @@
     return parts[0] === 'biz' && parts[1] ? parts[1] : null;
   }
   function navigate(v) {
-    if (currentView() === v.split('/')[0]) { render(); return; }
+    // همیشه هش را می‌گذاریم؛ اگر هش همان بود رندر مستقیم. نسخهٔ قبل وقتی
+    // از داخل همان نما کلیک می‌شد (مثلاً کارت کسب‌وکار در تب کسب‌وکار) هش
+    // عوض نمی‌شد و نمای بازشده هرگز باز نمی‌گشت — باگ گزارش کاربر ۰.۳۱.
+    if (location.hash === '#' + v) { render(); return; }
     location.hash = v;
   }
   window.addEventListener('hashchange', render);
@@ -1043,7 +1046,11 @@
     const link = $('#regLink').value.trim();
     const description = $('#regDesc').value.trim() || null;
     if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
-    if (!/^https:\/\//.test(link)) { toast('لینک باید با https:// شروع شود'); return; }
+    // خواستهٔ کاربر ۰.۳۱: فعلاً فقط لینک ایتا پذیرفته می‌شود (لینک دیگر برای بعد)
+    if (!/^https:\/\/(www\.)?(eitaa\.com|eitaa\.me)\/\S+/i.test(link)) {
+      toast('فعلاً فقط لینک ایتا پذیرفته می‌شود (eitaa.com یا eitaa.me)');
+      return;
+    }
     const btn = $('#registerForm button[type=submit]');
     btn.disabled = true;
     try {
