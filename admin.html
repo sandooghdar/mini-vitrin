@@ -109,6 +109,7 @@
       <div class="name">${esc(r.name)}</div>
       <div class="meta">${kindLabel[r.kind] || r.kind} · ${catLabel(r.category)} · <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></div>
       ${r.description ? `<div class="meta">${esc(r.description)}</div>` : ''}
+      ${r.verify_code ? `<div class="meta">کد مالکیت: <code dir="ltr">${esc(r.verify_code)}</code> — اگر در بیو کانال باشد، نبض خودکار تأیید می‌کند</div>` : ''}
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         ${r.status === 'pending' ? `

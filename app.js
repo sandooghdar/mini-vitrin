@@ -754,6 +754,10 @@
         <div class="section">
           <div class="section-head"><h2>نیازهای من</h2></div>
           <div id="myNeedsBox"><div class="loading">در حال بارگذاری…</div></div>
+        </div>
+        <div class="section">
+          <div class="section-head"><h2>ثبت‌های من</h2></div>
+          <div id="mySubsBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
       // نیازهای من: خواندن مستقیم از REST (رایگان، صفر invocation)
@@ -775,6 +779,28 @@
           : '<div class="empty">هنوز نیازی نساخته‌ای؛ از تب «نیازها» اولین نیازت را ثبت کن</div>';
       } catch (e) {
         $('#myNeedsBox').innerHTML = '<div class="empty">دریافت نیازهای تو ناموفق بود</div>';
+      }
+      // ثبت‌های من: با RPC امن my_submissions (توکن نشست؛ رایگان با REST)
+      try {
+        const subs = await restPost('rpc/my_submissions', { p_token: s.token });
+        const stBadge = (st) => st === 'approved'
+          ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">تأیید شد</span>'
+          : st === 'rejected'
+            ? '<span class="chip" style="background:#FEF2F2;color:#DC2626">رد شد</span>'
+            : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
+        $('#mySubsBox').innerHTML = (subs || []).length
+          ? subs.map((r) => `
+              <div class="mysub-item">
+                <div class="mysub-row">
+                  <b>${esc(r.name)}</b>${stBadge(r.status)}
+                </div>
+                ${r.status === 'pending' && r.verify_code ? `
+                  <div class="verify-text" style="margin:8px 0 6px">✅ ${esc(r.name)} در ویترین مینی ثبت شد | sandooghdar.github.io/mini-vitrin | کد تأیید: ${esc(r.verify_code)}</div>
+                  <div class="verify-help">این متن را در بیو کانال بگذارید تا خودکار تأیید شود</div>` : ''}
+              </div>`).join('')
+          : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
+      } catch (e) {
+        $('#mySubsBox').innerHTML = '<div class="empty">دریافت ثبت‌های تو ناموفق بود</div>';
       }
       return;
     }
@@ -851,7 +877,14 @@
   }
 
   // ── ثبت کانال: درج در channel_submissions (در انتظار بررسی مدیر) ──
+  // کد تأیید مالکیت (الگوی ویترینم): کاربر آن را در بیو/پست کانال می‌گذارد
+  // و نبض با دیدن کد در صفحهٔ کانال، ثبت را خودکار تأیید می‌کند.
+  function generateVerifyCode() {
+    return 'MVT-' + String(Math.floor(10000 + Math.random() * 90000));
+  }
+
   async function submitRegistration() {
+    const s = window.VMiniAuth.current();
     const name = $('#regName').value.trim();
     const kind = $('#regType').value;
     const category = $('#regCat').value;
@@ -862,14 +895,17 @@
     const btn = $('#registerForm button[type=submit]');
     btn.disabled = true;
     try {
+      const verifyCode = generateVerifyCode();
+      const row = { name, kind, category, link, description, verify_code: verifyCode };
+      if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
-        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify([{ name, kind, category, link, description }]),
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify([row]),
       });
       if (res.status === 201) {
         $('#registerForm').reset();
-        toast('ثبت شد؛ پس از تأیید مدیر در ویترین نمایش داده می‌شود');
+        showVerifyCard(name, verifyCode);
       } else {
         toast('ثبت ناموفق بود (کد ' + res.status + ')');
       }
@@ -878,6 +914,27 @@
     } finally {
       btn.disabled = false;
     }
+  }
+
+  // کارت موفقیت با کد تأیید: متن آماده برای بیو کانال + راهنما
+  function showVerifyCard(name, code) {
+    const site = 'sandooghdar.github.io/mini-vitrin';
+    const paste = `✅ ${name} در ویترین مینی ثبت شد | ${site} | کد تأیید: ${code}`;
+    const box = $('#regSuccess');
+    box.innerHTML = `
+      <div class="verify-card">
+        <div class="verify-title">ثبت شد؛ یک قدم مانده</div>
+        <p class="verify-help">این متن را در توضیحات (بیو) کانال یا گروه خود بگذارید. با اجرای بعدی نبض، کد در کانال پیدا می‌شود و ثبت شما <b>خودکار تأیید</b> می‌شود. اگر کد را نگذارید، تأیید دستی مدیر انجام می‌شود.</p>
+        <div class="verify-text" id="verifyText">${esc(paste)}</div>
+        <button type="button" class="btn btn--primary" id="copyVerify">کپی متن</button>
+        <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b></div>
+      </div>`;
+    box.hidden = false;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('#copyVerify').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(paste); toast('متن کپی شد'); }
+      catch { toast('کپی نشد؛ متن را دستی انتخاب کنید'); }
+    });
   }
 
   // ── رویدادها ──

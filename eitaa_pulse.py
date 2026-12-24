@@ -16,6 +16,7 @@ import time
 from datetime import datetime, timezone
 
 import requests
+from urllib.parse import quote
 from eitaa import Eitaa
 
 # جلوگیری از هنگ کردن نامحدود تماس‌های داخلی کتابخانه ایتا (که timeout ندارند)
@@ -147,6 +148,82 @@ def get_channels():
 def patch_channel(channel_id, payload):
     url = f"{ARIANET_URL}/channels?id=eq.{channel_id}"
     request_with_retry("PATCH", url, json=payload)
+
+
+def check_ownership_code(html: str, code) -> bool:
+    """بررسی تأیید مالکیت (الگوی ویترینم): آیا کد (مثل MVT-12345) در صفحهٔ وب
+    کانال (بیوگرافی یا پست‌ها) دیده می‌شود؟ ارقام فارسی به لاتین تبدیل و
+    جست‌وجو به بزرگی و کوچکی حروف حساس نیست."""
+    if not html or not code:
+        return False
+    text = str(html).translate(FA_DIGITS).lower()
+    return str(code).translate(FA_DIGITS).strip().lower() in text
+
+
+def process_submissions():
+    """تأیید خودکار ثبت‌های در انتظار با کد مالکیت: برای هر ثبت pending که
+    verify_code دارد، صفحهٔ کانال واکشی می‌شود؛ اگر کد در بیو/پست‌ها بود،
+    کانال ساخته می‌شود (و برای کسب‌وکار ردیف businesses) و ثبت approved می‌شود.
+    اگر کد نبود، ثبت دست‌نخورده می‌ماند تا مدیر دستی تأیید کند."""
+    url = (
+        f"{ARIANET_URL}/channel_submissions?select=id,name,kind,category,link,"
+        "description,verify_code&status=eq.pending&verify_code=not.is.null&order=id.asc&limit=50"
+    )
+    try:
+        subs = request_with_retry("GET", url).json()
+    except Exception as e:
+        print(f"⚠ خواندن ثبت‌های در انتظار ناموفق: {e}", flush=True)
+        return
+    if not subs:
+        print("ثبت در انتظاری با کد تأیید نیست", flush=True)
+        return
+    print(f"تعداد ثبت‌های در انتظار با کد تأیید: {len(subs)}", flush=True)
+    for sb in subs:
+        code = sb.get("verify_code")
+        link = sb.get("link", "")
+        username = extract_username(link)
+        jhash = extract_joinchat_hash(link)
+        page_html = None
+        try:
+            if jhash:
+                page_html = fetch_page_html(f"joinchat/{jhash}")
+            elif username:
+                page_html = fetch_page_html(username)
+        except Exception as e:
+            print(f"   ⚠ واکشی صفحه برای ثبت {sb['id']} ناموفق: {e}", flush=True)
+        if page_html and check_ownership_code(page_html, code):
+            # ۱) ساخت کانال (بدون تکرار)  ۲) کسب‌وکار → جدول businesses هم
+            dup = request_with_retry(
+                "GET",
+                f"{ARIANET_URL}/channels?select=id&link=eq.{quote(str(link), safe='')}&limit=1",
+            ).json()
+            if not dup:
+                request_with_retry("POST", f"{ARIANET_URL}/channels", json={
+                    "name": sb.get("name"), "kind": sb.get("kind") or "channel",
+                    "category": sb.get("category") or "local", "link": link,
+                    "description": sb.get("description"),
+                    "avatar_char": str(sb.get("name") or "ک")[:1],
+                    "status": "approved",
+                })
+            if (sb.get("kind") == "business"):
+                bdup = request_with_retry(
+                    "GET",
+                    f"{ARIANET_URL}/businesses?select=id&link=eq.{quote(str(link), safe='')}&limit=1",
+                ).json()
+                if not bdup:
+                    request_with_retry("POST", f"{ARIANET_URL}/businesses", json={
+                        "name": sb.get("name"), "text": sb.get("description") or "",
+                        "icon": "store", "link": link,
+                        "category": sb.get("category"), "status": "approved",
+                    })
+            request_with_retry(
+                "PATCH",
+                f"{ARIANET_URL}/channel_submissions?id=eq.{sb['id']}",
+                json={"status": "approved", "reviewed_at": datetime.now(timezone.utc).isoformat()},
+            )
+            print(f"   ✅ ثبت «{sb.get('name')}» خودکار تأیید شد (کد در کانال پیدا شد)", flush=True)
+        else:
+            print(f"   ⏳ ثبت «{sb.get('name')}»: کد تأیید هنوز در کانال دیده نشده", flush=True)
 
 
 def fetch_page_html(username):
@@ -523,6 +600,9 @@ def main():
         time.sleep(2.5)
 
     print(f"پایان نبض: {updated} کانال به‌روزرسانی شد.", flush=True)
+
+    # تأیید خودکار ثبت‌های در انتظار با کد مالکیت (الگوی ویترینم)
+    process_submissions()
 
 
 if __name__ == "__main__":
