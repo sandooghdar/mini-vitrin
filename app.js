@@ -593,6 +593,24 @@
       : '<div class="empty">هنوز گروهی ثبت نشده است</div>';
   }
 
+  // کاشی‌های دسته‌بندی خانه (نمونهٔ مرجع کاربر): قاب سفید + پلاک پاستلی + آیکون گرادیانی ۶۴×۶۴
+  const TILE_GRAD = {
+    shopping: ['#FFF1E4', '#FFE3CC'],
+    service: ['#EAF4FE', '#D7E9FC'],
+    education: ['#EBFAF0', '#D9F4E3'],
+    entertainment: ['#F3EEFD', '#E5DBFA'],
+    news: ['#FDEEF2', '#F9DCE4'],
+    local: ['#E6F8FE', '#D4F2FB'],
+  };
+  const TILE_ICONS = {
+    shopping: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-shopping" x1="14" y1="12" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FB923C"/><stop offset="100%" stop-color="#EA580C"/></linearGradient></defs><path d="M24 20V16C24 11.6 27.6 8 32 8C36.4 8 40 11.6 40 16V20" stroke="#EA580C" stroke-width="4.5" stroke-linecap="round"/><path d="M14 22C14 19.8 15.8 18 18 18H46C48.2 18 50 19.8 50 22L47.5 47C47.2 49.8 44.8 52 42 52H22C19.2 52 16.8 49.8 16.5 47L14 22Z" fill="url(#tg-shopping)"/></svg>`,
+    service: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-service" x1="10" y1="16" x2="54" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#0284C7"/></linearGradient></defs><path d="M24 18V14C24 11.8 25.8 10 28 10H36C38.2 10 40 11.8 40 14V18" stroke="#0284C7" stroke-width="4" stroke-linecap="round"/><rect x="10" y="18" width="44" height="32" rx="7" fill="url(#tg-service)"/><path d="M10 30H54" stroke="#BAE6FD" stroke-width="2.5"/><rect x="28" y="27" width="8" height="6" rx="2" fill="#E0F2FE"/></svg>`,
+    education: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-education" x1="12" y1="12" x2="52" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#34D399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 17C27 13 20 12 13 13v35c7-1 14 0 19 4 5-4 12-5 19-4V13c-7-1-14 0-19 4Z" fill="url(#tg-education)"/><path d="M32 17v35" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".75"/></svg>`,
+    entertainment: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-entertainment" x1="12" y1="20" x2="52" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#A78BFA"/><stop offset="100%" stop-color="#6D28D9"/></linearGradient></defs><rect x="10" y="21" width="44" height="25" rx="12.5" fill="url(#tg-entertainment)"/><path d="M22 29v9M17.5 33.5h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="30.5" r="2.5" fill="#fff"/><circle cx="47.5" cy="36.5" r="2.5" fill="#fff"/></svg>`,
+    news: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-news" x1="12" y1="14" x2="52" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FB7185"/><stop offset="100%" stop-color="#E11D48"/></linearGradient></defs><path d="M14 27L44 14V46L14 33V27Z" fill="url(#tg-news)"/><rect x="10" y="26" width="8" height="8" rx="3" fill="#BE123C"/><path d="M19 34L22 48C22.4 49.5 23.8 50 25 50H28L25 35L19 34Z" fill="#E11D48"/><path d="M50 20L55 17M51 30H57M50 40L55 43" stroke="#FB7185" stroke-width="3" stroke-linecap="round"/></svg>`,
+    local: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-local" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0F766E"/></linearGradient></defs><path d="M32 9c-9.4 0-17 7.6-17 17 0 12.5 17 29 17 29s17-16.5 17-29c0-9.4-7.6-17-17-17Z" fill="url(#tg-local)"/><circle cx="32" cy="26" r="6.5" fill="#fff" opacity=".92"/></svg>`,
+  };
+
   function renderCatChips() {
     const html =
       `<button class="cat-chip ${!state.cat ? 'active' : ''}" data-cat="">همه</button>` +
@@ -601,10 +619,14 @@
            style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
     document.querySelectorAll('.cat-chips:not(#needChips)').forEach((el) => {
-      // گرید خانه بدون دکمهٔ «همه» است (طرح مرجع: فقط کاشی دسته‌ها)
-      el.innerHTML = el.classList.contains('chips-home')
-        ? html.replace(/^<button[^>]*data-cat="">همه<\/button>/, '')
-        : html;
+      if (el.classList.contains('chips-home')) {
+        // کاشی‌های خانه عین نمونهٔ مرجع: همه هم‌اندازه، بدون دکمهٔ «همه»
+        el.innerHTML = Object.entries(CFG.CATEGORIES).map(([k, c]) =>
+          `<button class="cat-chip cat-tile" data-cat="${k}" style="--t1:${TILE_GRAD[k][0]};--t2:${TILE_GRAD[k][1]}"><span class="cat-tile__inner">${TILE_ICONS[k] || icon(c.icon)}<span class="cat-tile__label">${c.label}</span></span></button>`
+        ).join('');
+      } else {
+        el.innerHTML = html;
+      }
     }); // ردیف نیازها جدا است
   }
 
@@ -681,7 +703,7 @@
     const label = cat ? cat.label : 'کسب‌وکار';
     return `
       <div class="biz-card" ${b.id ? `data-id="${b.id}"` : ''} style="--bc:${color}">
-        <div class="biz-card__img">${bizImage(b)}<span class="biz-card__go">←</span></div>
+        <div class="biz-card__img">${bizImage(b)}</div>
         <div class="biz-card__body">
           <div class="biz-card__name">${esc(b.name)}</div>
           <div class="biz-card__cat" style="color:${color}">${icon(cat ? cat.icon : 'store')} ${label}</div>
