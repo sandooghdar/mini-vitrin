@@ -183,7 +183,7 @@
   }
 
   // ── داده‌ها (کش در حافظهٔ صفحه؛ هیچ تایمر یا واکشی خودکار) ──
-  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null, needCat: null, needQ: '', answerCounts: null };
+  const state = { channels: null, needs: null, slides: null, businesses: null, cat: null, q: '', clicks: null, needCat: null, needQ: '', answerCounts: null, adText: null };
 
   // کلیک یکتا (الگوی ویترینم): از تابع channel_click_stats در دیتابیس
   async function loadClickStats() {
@@ -795,8 +795,8 @@
                   <b>${esc(r.name)}</b>${stBadge(r.status)}
                 </div>
                 ${r.status === 'pending' && r.verify_code ? `
-                  <div class="verify-text" style="margin:8px 0 6px">✅ ${esc(r.name)} در ویترین مینی ثبت شد | sandooghdar.github.io/mini-vitrin | کد تأیید: ${esc(r.verify_code)}</div>
-                  <div class="verify-help">این متن را در بیو کانال بگذارید تا خودکار تأیید شود</div>` : ''}
+                  <div class="verify-text" style="margin:8px 0 6px">${esc(verifyPaste(r.name, r.verify_code, state.adText))}</div>
+                  <div class="verify-help">این متن را در کانال یا گروه خود بگذارید؛ تا ۴۸ ساعت پاک نکنید تا خودکار تأیید شود</div>` : ''}
               </div>`).join('')
           : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
       } catch (e) {
@@ -908,7 +908,12 @@
       });
       if (res.status === 201) {
         $('#registerForm').reset();
-        showVerifyCard(name, verifyCode);
+        // جایگاه تبلیغ: متن تبلیغ فعال پنل (یک خواندنی رایگان؛ نبودش خطا نیست)
+        try {
+          const ads = await rest('ads?select=text&status=eq.active&limit=1');
+          state.adText = (ads && ads[0] && ads[0].text) || null;
+        } catch { state.adText = null; }
+        showVerifyCard(name, verifyCode, state.adText);
       } else {
         toast('ثبت ناموفق بود (کد ' + res.status + ')');
       }
@@ -920,16 +925,22 @@
   }
 
   // کارت موفقیت با کد تأیید: متن آماده برای بیو کانال + راهنما
-  function showVerifyCard(name, code) {
-    const site = 'sandooghdar.github.io/mini-vitrin';
-    const paste = `✅ ${name} در ویترین مینی ثبت شد | ${site} | کد تأیید: ${code}`;
+  // متن آمادهٔ بیو: جایگاه تبلیغ (متن تبلیغ فعال پنل) + کد تأیید — بدون لینک سایت
+  function verifyPaste(name, code, adText) {
+    const mid = adText ? ` | ${adText}` : '';
+    return `✅ ${name} در ویترین مینی ثبت شد${mid} | کد تأیید: ${code}`;
+  }
+
+  function showVerifyCard(name, code, adText) {
+    const paste = verifyPaste(name, code, adText);
     const box = $('#regSuccess');
     box.innerHTML = `
       <div class="verify-card">
         <div class="verify-title">ثبت شد؛ یک قدم مانده</div>
-        <p class="verify-help">این متن را در توضیحات (بیو) کانال یا گروه خود بگذارید. با اجرای بعدی نبض، کد در کانال پیدا می‌شود و ثبت شما <b>خودکار تأیید</b> می‌شود. اگر کد را نگذارید، تأیید دستی مدیر انجام می‌شود.</p>
+        <p class="verify-help">این متن را در کانال یا گروه خود بگذارید. با اجرای بعدی نبض، کد در کانال یا گروه پیدا می‌شود و ثبت شما <b>به‌صورت خودکار تأیید</b> می‌شود. اگر کد را نگذارید، تأیید دستی مدیر انجام می‌شود و تیک سبز در کارت کانال یا گروه شما نمایش داده نخواهد شد.</p>
+        <p class="verify-help"><b>توجه:</b> کد تأیید فقط در کانال یا گروه قرار می‌گیرد و تا ۴۸ ساعت به هیچ عنوان پاک نشود.</p>
         <div class="verify-text" id="verifyText">${esc(paste)}</div>
-        <button type="button" class="btn btn--primary" id="copyVerify">کپی متن</button>
+        <button type="button" class="btn-primary" id="copyVerify">کپی متن</button>
         <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b></div>
       </div>`;
     box.hidden = false;

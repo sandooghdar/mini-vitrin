@@ -17,6 +17,9 @@
   .sub { font-size:12px; color:var(--muted); margin-bottom:14px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:5px; padding:14px; margin-bottom:12px; }
   input, select { width:100%; border:1px solid var(--line); border-radius:5px; padding:10px 12px; font:inherit; font-size:14px; margin:6px 0; }
+  .ad-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  .ad-grid input:first-child, .ad-grid input:nth-child(3) { grid-column:1 / -1; }
+  @media (max-width:420px) { .ad-grid { grid-template-columns:1fr; } .ad-grid input { grid-column:auto; } }
   button { border:0; border-radius:5px; padding:9px 14px; font:inherit; font-size:13px; cursor:pointer; margin-left:6px; }
   .btn-p { background:var(--primary); color:#fff; }
   .btn-d { background:var(--danger); color:#fff; }
@@ -58,6 +61,7 @@
     <button data-tab="chans">کانال‌ها</button>
     <button data-tab="needs">نیازها</button>
     <button data-tab="bizs">کسب‌وکار</button>
+    <button data-tab="ads">تبلیغات</button>
   </div>
   <div class="row" style="margin-bottom:10px">
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
@@ -155,13 +159,48 @@
     </div>`;
   }
 
+  // ── تبلیغات: فرم سفارش + ردیف سفارش ──
+  const AD_STATUS = { pending: 'در انتظار تأیید', active: 'فعال', done: 'پایان‌یافته' };
+
+  function adFormHtml() {
+    return `<div class="card">
+      <div class="name">سفارش تبلیغ تازه</div>
+      <div class="meta">متن تبلیغِ «فعال» در جایگاه تبلیغِ متن بیو ثبت‌های تازه سایت قرار می‌گیرد؛ فقط یک تبلیغ فعال است.</div>
+      <div class="ad-grid">
+        <input id="adTitle" placeholder="نام آگهی‌دهنده" />
+        <input id="adContact" placeholder="راه ارتباطی (آیدی/شماره)" />
+        <input id="adText" placeholder="متن/لینک تبلیغ در جایگاه" />
+        <input id="adPrice" type="number" inputmode="numeric" placeholder="قیمت (تومان)" />
+        <input id="adDays" type="number" inputmode="numeric" placeholder="مدت (روز)" />
+      </div>
+      <button class="btn-g" id="adAddBtn" style="margin-top:8px">ثبت سفارش</button>
+    </div>`;
+  }
+
+  function adRow(r) {
+    return `<div class="card">
+      <div class="name">${esc(r.title)} <span class="badge b-${esc(r.status)}">${AD_STATUS[r.status] || esc(r.status)}</span></div>
+      ${r.contact ? `<div class="meta">راه ارتباطی: ${esc(r.contact)}</div>` : ''}
+      ${r.text ? `<div class="meta">متن: ${esc(r.text)}</div>` : ''}
+      <div class="meta">${r.price ? 'قیمت: ' + faNum(r.price) + ' تومان' : ''}${r.price && r.days ? ' — ' : ''}${r.days ? 'مدت: ' + faNum(r.days) + ' روز' : ''}</div>
+      <div class="row">
+        ${r.status !== 'active' ? `<button class="btn-g" data-act="adActivate" data-id="${r.id}">فعال‌سازی</button>` : ''}
+        ${r.status === 'active' ? `<button class="btn-g" data-act="adDone" data-id="${r.id}">پایان تبلیغ</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function faNum(n) {
+    return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  }
+
   let cache = null; // کش فهرست‌ها: هر «تازه‌سازی» فقط یک فراخوانی، جابه‌جایی تب رایگان
   async function fetchAll() {
     // مسیر کم‌مصرف: یک فراخوانی برای همهٔ فهرست‌ها؛ اگر تابع مستقر هنوز اکشن load را
     // ندارد، به فراخوانی‌های قدیمی برمی‌گردد (تا استقرار نسخهٔ تازه پنل نمی‌شکند)
     try {
       const d = await api('load');
-      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [], businesses: d.businesses || [] };
+      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [], businesses: d.businesses || [], ads: d.ads || [] };
     } catch (e) {
       if (!/ناشناخته|bad_action/.test(e.message || '')) throw e;
       const [s, c, n] = await Promise.all([api('listSubmissions'), api('listChannels'), api('listNeeds')]);
@@ -179,6 +218,10 @@
         $('#list').innerHTML = d.channels.length ? d.channels.map(chanRow).join('') : '<div class="card meta">کانالی نیست</div>';
       } else if (tab === 'bizs') {
         $('#list').innerHTML = d.businesses.length ? d.businesses.map(bizRow).join('') : '<div class="card meta">کسب‌وکاری نیست</div>';
+      } else if (tab === 'ads') {
+        $('#list').innerHTML = adFormHtml() + (d.ads && d.ads.length
+          ? d.ads.map(adRow).join('')
+          : '<div class="card meta">سفارش تبلیغی نیست</div>');
       } else {
         $('#list').innerHTML = d.needs.length ? d.needs.map(needRow).join('') : '<div class="card meta">نیازی نیست</div>';
       }
@@ -186,6 +229,23 @@
   }
 
   document.addEventListener('click', async (e) => {
+    // دکمهٔ ثبت سفارش تبلیغ (فرم دوباره رندر می‌شود، پس تفویضی بسته می‌شود)
+    const addBtn = e.target.closest('#adAddBtn');
+    if (addBtn) {
+      addBtn.disabled = true;
+      try {
+        await api('addAd', {
+          title: $('#adTitle').value.trim(),
+          contact: $('#adContact').value.trim() || null,
+          text: $('#adText').value.trim() || null,
+          price: Number($('#adPrice').value) || null,
+          days: Number($('#adDays').value) || null,
+        });
+        toast('سفارش ثبت شد');
+        load(true);
+      } catch (err) { errBox(err.message); addBtn.disabled = false; }
+      return;
+    }
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     const act = b.dataset.act, id = Number(b.dataset.id);
@@ -199,6 +259,8 @@
       if (act === 'needToggle') await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' });
       if (act === 'needDel') { if (!confirm('نیاز حذف شود؟')) { b.disabled = false; return; } await api('deleteNeed', { id }); }
       if (act === 'bizToggle') await api('setBusinessStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
+      if (act === 'adActivate') await api('setAdStatus', { id, status: 'active' });
+      if (act === 'adDone') await api('setAdStatus', { id, status: 'done' });
       toast('انجام شد');
       load(true); // بعد از هر تغییر، فهرست تازه می‌شود (یک فراخوانی)
     } catch (err) { errBox(err.message); b.disabled = false; }

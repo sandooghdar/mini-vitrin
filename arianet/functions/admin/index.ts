@@ -1,227 +1,263 @@
-// ===========================================================
-//  تابع ادمین ویترین مینی — اجرا روی آریانت (iran-1)
-//  بررسی ثبت‌های کانال (تأیید/رد/بسته)، مدیریت کانال‌ها و نیازها.
-//
-//  امنیت (قواعد دست‌نزدنی، الگوی پروژهٔ اصلی):
-//  • چک X-Admin-Password اولین خط منطق است؛ هیچ اکشنی بدون آن جواب نمی‌گیرد.
-//  • لیست اکشن‌ها بسته است؛ هیچ اکشن SQL عمومی وجود ندارد.
-//  • verify_jwt روشن می‌ماند (هدر Authorization با Anon Key لازم است).
-//  • Service Key هرگز به مرورگر نمی‌رود.
-//
-//  Secretها: ADMIN_PASSWORD، REST_BASE_URL، ARIANET_BAAS_SERVICE_ROLE_KEY
+// ============================================================
+//  تابع ادمین ویترین مینی — اجرا روی آریانت (iran-1) — نسخهٔ ۰.۲۹
+//  الگوی ویترینم: رمز از هدر x-admin-password، envهای REST_BASE_URL
+//  و ARIANET_BAAS_SERVICE_ROLE_KEY، REST مستقیم (بدون کتابخانهٔ بیرونی).
+//  یک فراخوانی load = چهار select (submissions/channels/needs/businesses)
+//  تبلیغات: addAd / setAdStatus — فقط یک تبلیغ فعال (جایگاه تبلیغ).
 // ============================================================
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-admin-password",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-admin-password",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 const ACTIONS = [
-  "stats",
-  "load",                    // همهٔ فهرست‌ها در یک فراخوانی (کاهش مصرف invocation)
-  "listSubmissions",
-  "setSubmissionStatus",   // {id, status: approved|rejected|closed, note?}
-  "listChannels",
-  "setChannelStatus",      // {id, status: approved|hidden}
-  "deleteChannel",         // {id}
-  "listNeeds",
-  "setNeedStatus",         // {id, status: open|closed}
-  "deleteNeed",            // {id}
-  "setBusinessStatus",     // {id, status: approved|hidden}
+  "load",                 // همهٔ فهرست‌ها در یک فراخوانی
+  "setSubmissionStatus",  // تأیید/رد/بستن ثبت کانال/گروه/کسب‌وکار
+  "setChannelStatus",     // پنهان/نمایش کانال
+  "setBusinessStatus",    // فعال/پنهان کسب‌وکار
+  "setNeedStatus",        // باز/بستن/رد نیاز
+  "deleteChannel",
+  "deleteNeed",
+  "postNotification",     // اعلان سراسری
+  "addSlide",
+  "setSlideActive",
+  "addAd",                // سفارش تبلیغ تازه
+  "setAdStatus",          // فعال‌سازی/پایان تبلیغ (جایگاه تبلیغ)
 ];
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, "Content-Type": "application/json" },
-  });
-}
-function fail(code: string, message: string, status = 400): Response {
-  return json({ ok: false, code, message }, status);
-}
-
-function restHeaders(KEY: string): Record<string, string> {
-  return {
-    apikey: KEY,
-    Authorization: `Bearer ${KEY}`,
-    "Content-Type": "application/json",
-    Prefer: "return=representation",
-  };
-}
-async function restSelect(REST: string, KEY: string, table: string, query: string): Promise<unknown[]> {
-  const res = await fetch(`${REST}/${table}?${query}`, { headers: restHeaders(KEY) });
-  if (!res.ok) throw new Error(`rest select ${table}: ${res.status} ${await res.text()}`);
-  return res.json();
-}
-async function restInsert(REST: string, KEY: string, table: string, row: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(`${REST}/${table}`, { method: "POST", headers: restHeaders(KEY), body: JSON.stringify(row) });
-  if (!res.ok) throw new Error(`rest insert ${table}: ${res.status} ${await res.text()}`);
-  const text = await res.text();
-  if (!text.trim()) return {}; // درج انجام شد ولی برگشتی خالی بود
-  const arr = JSON.parse(text);
-  return Array.isArray(arr) ? arr[0] : arr;
-}
-async function restPatch(REST: string, KEY: string, table: string, query: string, patch: unknown): Promise<void> {
-  const res = await fetch(`${REST}/${table}?${query}`, {
-    method: "PATCH", headers: { ...restHeaders(KEY), Prefer: "return=minimal" }, body: JSON.stringify(patch),
-  });
-  if (!res.ok) throw new Error(`rest patch ${table}: ${res.status} ${await res.text()}`);
-}
-async function restDelete(REST: string, KEY: string, table: string, query: string): Promise<void> {
-  const res = await fetch(`${REST}/${table}?${query}`, { method: "DELETE", headers: { ...restHeaders(KEY), Prefer: "return=minimal" } });
-  if (!res.ok) throw new Error(`rest delete ${table}: ${res.status} ${await res.text()}`);
-}
-
-// تأیید/رد ثبت: تأیید = کپی به channels (+ businesses اگر کسب‌وکار باشد) + وضعیت approved
-async function approveSubmission(REST: string, KEY: string, id: number, note: string | null): Promise<void> {
-  const rows = await restSelect(REST, KEY, "channel_submissions", `id=eq.${id}&limit=1`);
-  if (!rows.length) throw new Error("ثبت پیدا نشد");
-  const s = rows[0] as Record<string, unknown>;
-  const dup = await restSelect(REST, KEY, "channels", `link=eq.${encodeURIComponent(String(s.link))}&limit=1`);
-  if (!dup.length) {
-    await restInsert(REST, KEY, "channels", {
-      name: s.name, kind: s.kind, category: s.category, link: s.link,
-      description: s.description, avatar_char: String(s.name || "ک").slice(0, 1),
-      status: "approved",
-    });
-  }
-  // کسب‌وکار: علاوه بر کانال، در جدول businesses هم ثبت می‌شود تا در تب کسب‌وکار دیده شود
-  if (s.kind === "business") {
-    const bizDup = await restSelect(REST, KEY, "businesses", `link=eq.${encodeURIComponent(String(s.link))}&limit=1`);
-    if (!bizDup.length) {
-      await restInsert(REST, KEY, "businesses", {
-        name: s.name, text: s.description || "", icon: "store", link: s.link,
-        category: s.category || null, status: "approved",
-      });
-    }
-  }
-  await restPatch(REST, KEY, "channel_submissions", `id=eq.${id}`, {
-    status: "approved", review_note: note, reviewed_at: new Date().toISOString(),
+    headers: { "Content-Type": "application/json", ...CORS },
   });
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return fail("bad_method", "فقط POST", 405);
+  if (req.method !== "POST") return json({ ok: false, error: "فقط POST" }, 405);
 
   const REST = (Deno.env.get("REST_BASE_URL") || "").replace(/\/+$/, "");
   const KEY = Deno.env.get("ARIANET_BAAS_SERVICE_ROLE_KEY") || "";
-  if (!REST || !KEY) return fail("no_config", "REST_BASE_URL یا Service Key تنظیم نشده است", 500);
+  const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD") || Deno.env.get("ADMIN_TOKEN") || "";
 
-  // سد اول: رمز ادمین — قبل از هر چیز دیگر
-  const ADMIN_PASSWORD = Deno.env.get("ADMIN_PASSWORD") || "";
-  const given = req.headers.get("x-admin-password") || "";
-  if (!ADMIN_PASSWORD || !given || given !== ADMIN_PASSWORD) {
-    return fail("unauthorized", "رمز ادمین درست نیست", 401);
+  if (!REST || !KEY) {
+    return json({ ok: false, error: "REST_BASE_URL یا Service Key تنظیم نشده است" }, 500);
   }
 
-  let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return fail("bad_json", "بدنهٔ JSON نامعتبر"); }
-  const action = body.action;
-  console.log("mini admin action:", action);
-  if (!ACTIONS.includes(String(action))) return fail("bad_action", `اکشن ناشناخته: ${String(action)}`);
+  // ── اولین خط منطق: چک رمز ادمین (هدر پنل یا token بدنه) ──
+  if (!ADMIN_PASSWORD) {
+    return json({ ok: false, error: "Secret ADMIN_PASSWORD در آریانت تنظیم نشده است" }, 500);
+  }
+  const pwd = req.headers.get("x-admin-password") || "";
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { /* بدون بدنه */ }
+  const bodyToken = String(body.token || "");
+  if (pwd !== ADMIN_PASSWORD && bodyToken !== ADMIN_PASSWORD) {
+    return json({ ok: false, error: "رمز ادمین نادرست است" }, 401);
+  }
+
+  const action = String(body.action || "");
+  if (!ACTIONS.includes(action)) {
+    return json({ ok: false, error: `اکشن ناشناخته: ${action}` }, 400);
+  }
+
+  // ── کمک‌تابع‌های REST (داخل تابع؛ هیچ‌کدام invocation حساب نمی‌شوند) ──
+  const baseHeaders = {
+    apikey: KEY,
+    Authorization: `Bearer ${KEY}`,
+    "Content-Type": "application/json",
+  };
+
+  async function restSelect(table: string, query: string): Promise<unknown[]> {
+    const res = await fetch(`${REST}/${table}?${query}`, { headers: baseHeaders });
+    if (!res.ok) throw new Error(`خواندن ${table}: HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function restInsert(table: string, payload: unknown): Promise<void> {
+    const res = await fetch(`${REST}/${table}`, {
+      method: "POST",
+      headers: { ...baseHeaders, Prefer: "return=minimal" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`درج ${table}: HTTP ${res.status}`);
+  }
+
+  async function restPatch(table: string, query: string, payload: unknown): Promise<void> {
+    const res = await fetch(`${REST}/${table}?${query}`, {
+      method: "PATCH",
+      headers: { ...baseHeaders, Prefer: "return=minimal" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`ویرایش ${table}: HTTP ${res.status}`);
+  }
+
+  async function restDelete(table: string, query: string): Promise<void> {
+    const res = await fetch(`${REST}/${table}?${query}`, {
+      method: "DELETE",
+      headers: baseHeaders,
+    });
+    if (!res.ok) throw new Error(`حذف ${table}: HTTP ${res.status}`);
+  }
 
   try {
-    if (action === "stats") {
-      const [subs, chans, needs] = await Promise.all([
-        restSelect(REST, KEY, "channel_submissions", "select=status&limit=1000"),
-        restSelect(REST, KEY, "channels", "select=count&limit=1"),
-        restSelect(REST, KEY, "needs", "select=count&status=eq.open&limit=1"),
-      ]);
-      const pending = subs.filter((s) => (s as Record<string, unknown>).status === "pending").length;
-      return json({ ok: true, stats: { pendingSubmissions: pending, totalSubmissions: subs.length, channels: chans.length, openNeeds: needs.length } });
-    }
-
+    // ── همهٔ فهرست‌ها در یک فراخوانی (کم‌مصرف) ──
     if (action === "load") {
-      // یک فراخوانی به‌جای چند فراخوانی: پنل همهٔ فهرست‌ها را یک‌جا می‌گیرد
-      const [subs, chans, needs, bizs] = await Promise.all([
-        restSelect(REST, KEY, "channel_submissions", "select=*&order=created_at.desc&limit=100"),
-        restSelect(REST, KEY, "channels", "select=*&order=id.desc&limit=200"),
-        restSelect(REST, KEY, "needs", "select=*&order=id.desc&limit=200"),
-        restSelect(REST, KEY, "businesses", "select=*&order=id.asc&limit=200"),
+      const q = "select=*&order=id.desc&limit=100";
+      const [submissions, channels, needs, businesses, ads] = await Promise.all([
+        restSelect("channel_submissions", q),
+        restSelect("channels", q),
+        restSelect("needs", q),
+        restSelect("businesses", q),
+        restSelect("ads", "select=*&order=id.desc&limit=50"),
       ]);
-      const pending = subs.filter((s) => (s as Record<string, unknown>).status === "pending").length;
-      const openNeeds = needs.filter((n) => (n as Record<string, unknown>).status === "open").length;
-      return json({
-        ok: true,
-        submissions: subs,
-        channels: chans,
-        needs,
-        businesses: bizs,
-        stats: { pendingSubmissions: pending, totalSubmissions: subs.length, channels: chans.length, openNeeds },
-      });
+      return json({ submissions, channels, needs, businesses, ads });
     }
 
-    if (action === "listSubmissions") {
-      const rows = await restSelect(REST, KEY, "channel_submissions", "select=*&order=created_at.desc&limit=100");
-      return json({ ok: true, rows });
-    }
-
+    // ── تغییر وضعیت ثبت (تأیید/رد/بستن) ──
     if (action === "setSubmissionStatus") {
-      const id = Number(body.id);
-      const status = String(body.status);
-      if (!Number.isFinite(id)) return fail("bad_id", "شناسه نامعتبر");
-      if (!["approved", "rejected", "closed"].includes(status)) return fail("bad_status", "وضعیت نامعتبر");
-      const note = String(body.note || "").trim().slice(0, 200) || null;
-      if (status === "approved") await approveSubmission(REST, KEY, id, note);
-      else await restPatch(REST, KEY, "channel_submissions", `id=eq.${id}`, {
-        status, review_note: note, reviewed_at: new Date().toISOString(),
+      const { id, status, note } = body as { id: number; status: string; note?: string };
+      if (!id || !["approved", "rejected", "closed"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      const subs = await restSelect("channel_submissions", `select=*&id=eq.${id}&limit=1`);
+      const sub = subs[0] as Record<string, unknown> | undefined;
+      await restPatch("channel_submissions", `id=eq.${id}`, {
+        status,
+        review_note: note ?? null,
+        reviewed_at: new Date().toISOString(),
+      });
+      // تأیید ثبت → ساخت کانال (بدون تکرار لینک)
+      if (status === "approved" && sub) {
+        const link = String(sub.link || "");
+        const dup = await restSelect("channels", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+        if (dup.length === 0) {
+          await restInsert("channels", {
+            name: sub.name,
+            kind: sub.kind || "channel",
+            category: sub.category || "local",
+            link: sub.link,
+            description: sub.description,
+            avatar_char: String(sub.name || "ک").slice(0, 1),
+            status: "approved",
+          });
+        }
+        // کسب‌وکار → جدول businesses هم (بدون تکرار لینک)
+        if (sub.kind === "business") {
+          const bdup = await restSelect("businesses", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+          if (bdup.length === 0) {
+            await restInsert("businesses", {
+              name: sub.name,
+              text: sub.description || "",
+              icon: "store",
+              link: sub.link,
+              category: sub.category || null,
+              status: "approved",
+            });
+          }
+        }
+      }
+      return json({ ok: true });
+    }
+
+    // ── پنهان/نمایش کانال ──
+    if (action === "setChannelStatus") {
+      const { id, status } = body as { id: number; status: string };
+      if (!id || !["approved", "hidden"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      await restPatch("channels", `id=eq.${id}`, { status });
+      return json({ ok: true });
+    }
+
+    // ── فعال/پنهان کسب‌وکار ──
+    if (action === "setBusinessStatus") {
+      const { id, status } = body as { id: number; status: string };
+      if (!id || !["approved", "hidden"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      await restPatch("businesses", `id=eq.${id}`, { status });
+      return json({ ok: true });
+    }
+
+    // ── تغییر وضعیت نیاز ──
+    if (action === "setNeedStatus") {
+      const { id, status } = body as { id: number; status: string };
+      if (!id || !["open", "closed", "rejected"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      await restPatch("needs", `id=eq.${id}`, { status });
+      return json({ ok: true });
+    }
+
+    // ── حذف کانال / نیاز ──
+    if (action === "deleteChannel") {
+      await restDelete("channels", `id=eq.${(body as { id: number }).id}`);
+      return json({ ok: true });
+    }
+    if (action === "deleteNeed") {
+      await restDelete("needs", `id=eq.${(body as { id: number }).id}`);
+      return json({ ok: true });
+    }
+
+    // ── اعلان سراسری ──
+    if (action === "postNotification") {
+      const { title, text } = body as { title: string; text?: string };
+      if (!title) return json({ ok: false, error: "عنوان لازم است" }, 400);
+      await restInsert("notifications", { title, text: text || null, kind: "global" });
+      return json({ ok: true });
+    }
+
+    // ── اسلاید تازه ──
+    if (action === "addSlide") {
+      const { title, text, link, color, icon } = body as Record<string, string>;
+      if (!title) return json({ ok: false, error: "عنوان لازم است" }, 400);
+      await restInsert("slides", {
+        title, text: text || null, link: link || null,
+        color: color || "blue", icon: icon || "megaphone", active: true,
+      });
+      return json({ ok: true });
+    }
+    if (action === "setSlideActive") {
+      const { id, active } = body as { id: number; active: boolean };
+      await restPatch("slides", `id=eq.${id}`, { active: !!active });
+      return json({ ok: true });
+    }
+
+    // ── تبلیغات: سفارش تازه ──
+    if (action === "addAd") {
+      const { title, contact, text, price, days } = body as Record<string, unknown>;
+      if (!title) return json({ ok: false, error: "نام آگهی‌دهنده لازم است" }, 400);
+      await restInsert("ads", {
+        title: String(title),
+        contact: contact ? String(contact) : null,
+        text: text ? String(text) : null,
+        price: price ? Number(price) : null,
+        days: days ? Number(days) : null,
+        status: "pending",
       });
       return json({ ok: true });
     }
 
-    if (action === "listChannels") {
-      const rows = await restSelect(REST, KEY, "channels", "select=*&order=id.desc&limit=200");
-      return json({ ok: true, rows });
-    }
-
-    if (action === "setChannelStatus") {
-      const id = Number(body.id);
-      const status = String(body.status);
-      if (!Number.isFinite(id) || !["approved", "hidden"].includes(status)) return fail("bad_args", "آرگومان نامعتبر");
-      await restPatch(REST, KEY, "channels", `id=eq.${id}`, { status });
+    // ── تبلیغات: تغییر وضعیت (فقط یک تبلیغ فعال) ──
+    if (action === "setAdStatus") {
+      const { id, status } = body as { id: number; status: string };
+      if (!id || !["pending", "active", "done"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      if (status === "active") {
+        // جایگاه تبلیغ تکی است: تبلیغ فعال قبلی تمام‌شده می‌شود
+        await restPatch("ads", "status=eq.active", { status: "done", ended_at: new Date().toISOString() });
+      }
+      await restPatch("ads", `id=eq.${id}`, { status });
       return json({ ok: true });
     }
 
-    if (action === "deleteChannel") {
-      const id = Number(body.id);
-      if (!Number.isFinite(id)) return fail("bad_id", "شناسه نامعتبر");
-      await restDelete(REST, KEY, "channels", `id=eq.${id}`);
-      return json({ ok: true });
-    }
-
-    if (action === "listNeeds") {
-      const rows = await restSelect(REST, KEY, "needs", "select=*&order=created_at.desc&limit=200");
-      return json({ ok: true, rows });
-    }
-
-    if (action === "setNeedStatus") {
-      const id = Number(body.id);
-      const status = String(body.status);
-      if (!Number.isFinite(id) || !["open", "closed"].includes(status)) return fail("bad_args", "آرگومان نامعتبر");
-      await restPatch(REST, KEY, "needs", `id=eq.${id}`, { status });
-      return json({ ok: true });
-    }
-
-    if (action === "setBusinessStatus") {
-      const id = Number(body.id);
-      const status = String(body.status);
-      if (!Number.isFinite(id) || !["approved", "hidden"].includes(status)) return fail("bad_args", "آرگومان نامعتبر");
-      await restPatch(REST, KEY, "businesses", `id=eq.${id}`, { status });
-      return json({ ok: true });
-    }
-
-    if (action === "deleteNeed") {
-      const id = Number(body.id);
-      if (!Number.isFinite(id)) return fail("bad_id", "شناسه نامعتبر");
-      await restDelete(REST, KEY, "needs", `id=eq.${id}`);
-      return json({ ok: true });
-    }
-
-    return fail("bad_action", "اکشن ناشناخته");
+    return json({ ok: false, error: "به نقطهٔ غیرقابل‌دسترس رسید" }, 500);
   } catch (e) {
-    console.error("mini admin error:", e);
-    return fail("server_error", "خطای داخلی تابع", 500);
+    return json({ ok: false, error: String((e as Error)?.message || e) }, 500);
   }
 });
