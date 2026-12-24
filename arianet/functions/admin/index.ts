@@ -106,15 +106,30 @@ Deno.serve(async (req) => {
   try {
     // ── همهٔ فهرست‌ها در یک فراخوانی (کم‌مصرف) ──
     if (action === "load") {
-      const q = "select=*&order=id.desc&limit=100";
-      const [submissions, channels, needs, businesses, ads] = await Promise.all([
-        restSelect("channel_submissions", q),
-        restSelect("channels", q),
-        restSelect("needs", q),
-        restSelect("businesses", q),
-        restSelect("ads", "select=*&order=id.desc&limit=50"),
-      ]);
-      return json({ submissions, channels, needs, businesses, ads });
+      // یک RPC به‌جای ۵ فراخوانی REST جدا (کاهش مصرف سهمیه)؛ اگر RPC هنوز
+      // ساخته نشده باشد، به مسیر قدیمی ۵تایی برمی‌گردیم تا پنل نشکند.
+      try {
+        const rows = await restSelect("rpc/admin_load", "");
+        const d = (rows[0] as { admin_load?: Record<string, unknown[]> })?.admin_load
+          || (rows[0] as Record<string, unknown[]>);
+        return json({
+          submissions: d.submissions || [],
+          channels: d.channels || [],
+          needs: d.needs || [],
+          businesses: d.businesses || [],
+          ads: d.ads || [],
+        });
+      } catch {
+        const q = "select=*&order=id.desc&limit=100";
+        const [submissions, channels, needs, businesses, ads] = await Promise.all([
+          restSelect("channel_submissions", q),
+          restSelect("channels", q),
+          restSelect("needs", q),
+          restSelect("businesses", q),
+          restSelect("ads", "select=*&order=id.desc&limit=50"),
+        ]);
+        return json({ submissions, channels, needs, businesses, ads });
+      }
     }
 
     // ── تغییر وضعیت ثبت (تأیید/رد/بستن) ──
