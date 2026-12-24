@@ -397,8 +397,8 @@
   /* ════════ بازطراحی ۰.۳۲ — پالت سبز/فیروزه‌ای، کارت‌های نرم (نمونهٔ تأییدشدهٔ کاربر) ════════ */
   .header {
     background:
-      linear-gradient(200deg, rgba(8,121,111,.86), rgba(12,155,131,.76) 55%, rgba(5,86,79,.92)),
-      url('assets/header.jpg') center 35% / cover no-repeat;
+      linear-gradient(200deg, rgba(8,121,111,.78), rgba(12,155,131,.66) 55%, rgba(5,86,79,.86)),
+      url('assets/header.jpg') center 30% / cover no-repeat;
     padding: 22px 16px 24px; border-radius: 0 0 20px 20px;
   }
   .header h1 { font-size: 22px; }
@@ -417,11 +417,12 @@
     font-size: 11.5px; font-weight: 700; color: var(--primary);
     background: var(--primary-soft); padding: 4px 10px; border-radius: 20px;
   }
-  /* کاشی‌های دسته در خانه: گرید رنگی */
-  .chips-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; overflow: visible; }
+  /* کاشی‌های دسته در خانه: گرید رنگی — minmax(0,1fr) تا هیچ کاشی از عرض بیرون نزند */
+  .chips-home { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; overflow: visible; }
   .chips-home .cat-chip {
     flex-direction: column; gap: 6px; min-height: 66px; justify-content: center;
     border: 0; font-size: 10.5px; font-weight: 700; text-align: center;
+    white-space: normal; padding: 8px 4px; line-height: 1.4; overflow: hidden; min-width: 0;
   }
   .chips-home .cat-chip:nth-child(5n+1) { background: #E6F4F1; color: #08796F; }
   .chips-home .cat-chip:nth-child(5n+2) { background: #EAF3FE; color: #2563EB; }
@@ -429,8 +430,12 @@
   .chips-home .cat-chip:nth-child(5n+4) { background: #EEF2FB; color: #6D5BD0; }
   .chips-home .cat-chip:nth-child(5n+5) { background: #EAF9F1; color: #0E9F6E; }
   .chips-home .cat-chip svg { width: 20px; height: 20px; }
-  /* اسلایدر کانال منتخب */
-  .feat-track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
+  /* اسلایدر کانال منتخب — تا لبهٔ صفحه با لبهٔ داخلی ۱۶px تا پیکِ کارت کناری
+     عمدی و کامل دیده شود، نه کارتی بریده */
+  .feat-track {
+    display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none; padding-inline: 16px; margin-inline: -16px; scroll-padding-inline: 16px;
+  }
   .feat-track::-webkit-scrollbar { display: none; }
   .feat-card {
     display: block; /* ch-card را بازمی‌گرداند به جریان عادی؛ وگرنه CTA عمودی می‌شود */
