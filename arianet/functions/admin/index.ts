@@ -26,6 +26,7 @@ const ACTIONS = [
   "setSlideActive",
   "addAd",                // سفارش تبلیغ تازه
   "setAdStatus",          // فعال‌سازی/پایان تبلیغ (جایگاه تبلیغ)
+  "syncBusinessRows",     // ساخت ردیف businesses برای ثبت‌های تأییدشدهٔ جاافتاده
 ];
 
 function json(body: unknown, status = 200): Response {
@@ -247,6 +248,32 @@ Deno.serve(async (req) => {
       const { id, active } = body as { id: number; active: boolean };
       await restPatch("slides", `id=eq.${id}`, { active: !!active });
       return json({ ok: true });
+    }
+
+    // ── ترمیم: ردیف businesses برای ثبت‌های کسب‌وکاریِ تأییدشدهٔ جاافتاده ──
+    if (action === "syncBusinessRows") {
+      const subs = await restSelect(
+        "channel_submissions",
+        "select=*&kind=eq.business&status=eq.approved&order=id.desc&limit=100",
+      );
+      let created = 0;
+      for (const s of subs as Record<string, unknown>[]) {
+        const link = String(s.link || "");
+        if (!link) continue;
+        const dup = await restSelect("businesses", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+        if (dup.length === 0) {
+          await restInsert("businesses", {
+            name: s.name,
+            text: s.description || "",
+            icon: "store",
+            link,
+            category: s.category || null,
+            status: "approved",
+          });
+          created++;
+        }
+      }
+      return json({ ok: true, created });
     }
 
     // ── تبلیغات: سفارش تازه ──

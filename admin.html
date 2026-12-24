@@ -217,7 +217,9 @@
       } else if (tab === 'chans') {
         $('#list').innerHTML = d.channels.length ? d.channels.map(chanRow).join('') : '<div class="card meta">کانالی نیست</div>';
       } else if (tab === 'bizs') {
-        $('#list').innerHTML = d.businesses.length ? d.businesses.map(bizRow).join('') : '<div class="card meta">کسب‌وکاری نیست</div>';
+        $('#list').innerHTML =
+          '<div class="card meta">ثبت‌های کسب‌وکاریِ تأییدشده‌ای که ردیفشان ساخته نشده را یک‌بار هم‌گام می‌کند: <button id="bizSyncBtn" class="btn-g" data-act="bizSync">هم‌گام‌سازی</button></div>'
+          + (d.businesses.length ? d.businesses.map(bizRow).join('') : '<div class="card meta">کسب‌وکاری نیست</div>');
       } else if (tab === 'ads') {
         $('#list').innerHTML = adFormHtml() + (d.ads && d.ads.length
           ? d.ads.map(adRow).join('')
@@ -259,6 +261,7 @@
       if (act === 'needToggle') await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' });
       if (act === 'needDel') { if (!confirm('نیاز حذف شود؟')) { b.disabled = false; return; } await api('deleteNeed', { id }); }
       if (act === 'bizToggle') await api('setBusinessStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
+      if (act === 'bizSync') await api('syncBusinessRows'); // نتیجه با رفرش خودکارِ بعد از اکشن دیده می‌شود
       if (act === 'adActivate') await api('setAdStatus', { id, status: 'active' });
       if (act === 'adDone') await api('setAdStatus', { id, status: 'done' });
       toast('انجام شد');
