@@ -35,6 +35,29 @@
   }
   function inEitaa() { return !!eitaaInitData(); }
 
+  // هویت فعلی ایتا از initData (بررسی اکانت فعال؛ تأیید امضا سمت تابع است)
+  function eitaaUser() {
+    try {
+      const d = eitaaInitData();
+      if (!d) return null;
+      const u = new URLSearchParams(d).get('user');
+      return u ? JSON.parse(u) : null;
+    } catch (e) { return null; }
+  }
+
+  // هم‌گام‌سازی نشست با اکانت فعال ایتا: کاربر ممکن است داخل برنامک بین چند
+  // اکانت جابه‌جا شود؛ نشست ذخیره‌شدهی اکانت قبلی نباید در پروفایل بماند.
+  async function syncEitaaSession() {
+    const eu = eitaaUser();
+    if (!eu || !eu.id) return current();
+    const s = current();
+    const sid = s ? String(s.user.eitaa_user_id || s.user.id) : null;
+    if (sid === String(eu.id)) return s;
+    setSession(null); // اکانت عوض شده: نشست قدیمی باطل می‌شود
+    try { await loginWithInitData(eitaaInitData()); } catch (e) { /* ورود خودکار ناموفق */ }
+    return current();
+  }
+
   async function loginWithInitData(initData) {
     const r = await call('eitaa_initdata_login', { init_data: String(initData || '') });
     setSession({ token: r.token, user: r.user });
@@ -75,5 +98,5 @@
     setSession(null);
   }
 
-  window.VMiniAuth = { current, loginWithInitData, me, logout, call, eitaaInitData, inEitaa, requestWriteAccess };
+  window.VMiniAuth = { current, loginWithInitData, me, logout, call, eitaaInitData, eitaaUser, inEitaa, syncEitaaSession, requestWriteAccess };
 })();

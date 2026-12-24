@@ -411,7 +411,7 @@
         `<button class="cat-chip ${state.cat === k ? 'active' : ''}" data-cat="${k}"
            style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
-    document.querySelectorAll('.cat-chips').forEach((el) => { el.innerHTML = html; });
+    document.querySelectorAll('.cat-chips:not(#needChips)').forEach((el) => { el.innerHTML = html; }); // ردیف نیازها جدا است
   }
 
   function renderBusinesses() {
@@ -742,6 +742,8 @@
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده + نیازهای من (REST رایگان) ──
   async function renderAccount() {
     const box = $('#view-account');
+    // اکانت فعال ایتا ممکن است از آخرین بار عوض شده باشد؛ نشست کهنه را می‌گیریم
+    try { await window.VMiniAuth.syncEitaaSession(); } catch (e) {}
     const s = window.VMiniAuth.current();
     if (s) {
       box.innerHTML = `
@@ -1007,7 +1009,7 @@
       navigate('channel/' + card.dataset.id);
       return;
     }
-    const chip = e.target.closest('.cat-chip');
+    const chip = e.target.closest('.cat-chip[data-cat]'); // فقط چیپ دسته‌ها؛ چیپ‌های نیازها data-needcat دارند
     if (chip) {
       state.cat = chip.dataset.cat || null;
       if (currentView() === 'home') { navigate('cats'); return; }
@@ -1149,6 +1151,8 @@
   renderSlides();
   renderBusinesses();
   render();
+  // هم‌گام‌سازی نشست با اکانت فعال ایتا (اگر داخل برنامک اکانت عوض شده باشد)
+  window.VMiniAuth.syncEitaaSession().then(() => { if (currentView() === 'account') renderAccount(); }).catch(() => {});
   // واکشی اولیه — هر داده فقط یک‌بار در هر بازدید
   loadSlides().then(renderSlides).catch(() => {});
   loadBusinesses().then(renderBusinesses).catch(() => {});

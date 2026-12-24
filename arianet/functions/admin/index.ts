@@ -130,34 +130,41 @@ Deno.serve(async (req) => {
         review_note: note ?? null,
         reviewed_at: new Date().toISOString(),
       });
-      // تأیید ثبت → ساخت کانال (بدون تکرار لینک)
+      // تأیید ثبت → ساخت ردیف نهایی. این گام‌ها «بعد از» ذخیرهٔ وضعیت‌اند:
+      // هر خطایی این‌جا تأیید را ناموفق نشان نمی‌دهد (وضعیت قبلاً ذخیره شده).
       if (status === "approved" && sub) {
-        const link = String(sub.link || "");
-        const dup = await restSelect("channels", `select=id&link=${encodeURIComponent(link)}&limit=1`);
-        if (dup.length === 0) {
-          await restInsert("channels", {
-            name: sub.name,
-            kind: sub.kind || "channel",
-            category: sub.category || "local",
-            link: sub.link,
-            description: sub.description,
-            avatar_char: String(sub.name || "ک").slice(0, 1),
-            status: "approved",
-          });
-        }
-        // کسب‌وکار → جدول businesses هم (بدون تکرار لینک)
-        if (sub.kind === "business") {
-          const bdup = await restSelect("businesses", `select=id&link=${encodeURIComponent(link)}&limit=1`);
-          if (bdup.length === 0) {
-            await restInsert("businesses", {
-              name: sub.name,
-              text: sub.description || "",
-              icon: "store",
-              link: sub.link,
-              category: sub.category || null,
-              status: "approved",
-            });
+        try {
+          const link = String(sub.link || "");
+          if (sub.kind === "business") {
+            // کسب‌وکار فقط در جدول businesses می‌رود (نه channels)
+            const bdup = await restSelect("businesses", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+            if (bdup.length === 0) {
+              await restInsert("businesses", {
+                name: sub.name,
+                text: sub.description || "",
+                icon: "store",
+                link: sub.link,
+                category: sub.category || null,
+                status: "approved",
+              });
+            }
+          } else {
+            // کانال/گروه → جدول channels (بدون تکرار لینک)
+            const dup = await restSelect("channels", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+            if (dup.length === 0) {
+              await restInsert("channels", {
+                name: sub.name,
+                kind: sub.kind || "channel",
+                category: sub.category || "local",
+                link: sub.link,
+                description: sub.description,
+                avatar_char: String(sub.name || "ک").slice(0, 1),
+                status: "approved",
+              });
+            }
           }
+        } catch (e) {
+          console.error("post-approve step failed:", String((e as Error)?.message || e));
         }
       }
       return json({ ok: true });
