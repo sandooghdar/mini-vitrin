@@ -475,21 +475,15 @@
               ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 120))}</div>` : ''}
             </div>
           </div>
-          <div class="feat-chips">
-            <span class="feat-chip feat-chip--cat">${icon('pin')} ${esc(cat.label)}</span>
-            ${members ? `<span class="feat-chip">${fmtMembers(members)} عضو</span>` : ''}
-          </div>
-          <div class="feat-cta">مشاهده کانال ←</div>
         </div>
         <div class="feat-photo" style="background:linear-gradient(165deg,${cat.color},${cat.color}99)">
           ${featScene()}
           <div class="feat-photo__shade"></div>
-          <div class="feat-photo__label">
-            <span>${esc(c.name)} ${vtick}</span>
-            ${members ? `<span class="feat-photo__sub"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.9-3 3-4.6 5.5-4.6s4.6 1.6 5.5 4.6"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.6c2.3.2 4.2 1.7 5 4.4"/></svg>${fmtMembers(members)} عضو</span>` : ''}
+          <div class="feat-photo__chips">
+            <span class="feat-chip feat-chip--cat">${icon('pin')} ${esc(cat.label)}</span>
+            ${members ? `<span class="feat-chip">${fmtMembers(members)} عضو</span>` : ''}
+            <span class="feat-cta">مشاهده کانال ←</span>
           </div>
-          <button type="button" class="feat-nav feat-nav--prev" data-step="-1" aria-label="اسلاید قبلی">›</button>
-          <button type="button" class="feat-nav feat-nav--next" data-step="1" aria-label="اسلاید بعدی">‹</button>
         </div>
       </div>`;
   }
@@ -549,9 +543,11 @@
     if (!prev) return;
     const paint = () => {
       const list = (state.needs || []).slice(0, 3);
-      if (!list.length) { prev.innerHTML = '<div class="empty">هنوز نیازی ثبت نشده است</div>'; return; }
-      prev.innerHTML = `<div class="feat-track need-track">${list.map((n) => `<div class="need-slide">${needCard(n)}</div>`).join('')}</div>
-        <div class="feat-dots">${list.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
+      // اسلاید نخست: بنر تصویری واقعی بازار نیاز (تصویر طراحی‌شدهٔ پروژه)؛ بعدش کارت نیازها
+      const slides = [`<div class="need-slide"><img class="need-slide__banner" src="assets/needs-banner.jpg" alt="بازار نیاز"></div>`]
+        .concat(list.map((n) => `<div class="need-slide">${needCard(n)}</div>`));
+      prev.innerHTML = `<div class="feat-track need-track">${slides.join('')}</div>
+        <div class="feat-dots">${slides.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
       const track = prev.querySelector('.feat-track');
       const dots = prev.querySelectorAll('.feat-dots span');
       if (track && dots.length > 1) {

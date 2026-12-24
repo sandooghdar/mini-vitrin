@@ -465,7 +465,7 @@
   }
   .quick-card--green { background: linear-gradient(135deg, #00BFA5, #00897B); flex: 1.25; } /* عین نسبت طرح مرجع */
   .quick-card--orange { background: linear-gradient(135deg, #FFB300, #F57C00); }
-  .quick-card__rays { position: absolute; top: 0; inset-inline-end: 0; width: 40px; height: 40px; pointer-events: none; }
+  .quick-card__rays { display: none; } /* خطوط زرد حذف شد (۰.۴۱) */
   .quick-card__ico { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; background: rgba(255,255,255,.24); display: flex; align-items: center; justify-content: center; }
   .quick-card--orange .quick-card__ico { background: rgba(251,140,0,.9); }
   .quick-card__ico svg { width: 17px; height: 17px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -588,6 +588,49 @@
     display: block; width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex: 0 0 36px;
     box-shadow: 0 2px 8px rgba(0,0,0,.28);
   }
+
+  /* ===== ۰.۴۱ — کارت منتخب: عکس افقی پایین کارت، چیپ‌ها و دکمهٔ مشاهده بالا-چپ عکس، بدون فلش ===== */
+  .feat-card { flex-direction: column; gap: 8px; }
+  .feat-photo { flex: none; width: 100%; height: 118px; min-height: 0; border-radius: 14px; }
+  .feat-photo__chips {
+    position: absolute; top: 8px; inset-inline-end: 8px; z-index: 2;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+  }
+  .feat-photo__chips .feat-chip {
+    background: rgba(255,255,255,.94); border-color: transparent; color: var(--ink);
+    box-shadow: 0 1px 5px rgba(0,0,0,.20);
+  }
+  .feat-photo__chips .feat-chip--cat { color: #059669; }
+  .feat-photo__chips .feat-cta {
+    margin-top: 2px; padding: 0 14px; min-height: 30px; box-shadow: 0 2px 8px rgba(0,0,0,.24);
+  }
+
+  /* ===== ۰.۴۱ — کاشی دسته‌ها: هم‌اندازه، عین نمونهٔ مرجع (آیکون بزرگ وسط، متن زیر) ===== */
+  .chips-home .cat-chip {
+    flex: 0 0 78px; width: 78px; min-width: 78px; height: 88px; min-height: 88px;
+    border-radius: 20px; padding: 10px 4px; gap: 8px;
+  }
+  .chips-home .cat-chip svg { width: 30px; height: 30px; }
+
+  /* ===== ۰.۴۱ — کارت‌های سربرگ پاستلی (خطوط زرد حذف شد) ===== */
+  .quick-card { color: var(--ink); }
+  .quick-card--green { background: linear-gradient(135deg, #DCF2EC, #CBE9E0); }
+  .quick-card--orange { background: linear-gradient(135deg, #FFEFDB, #FFE8CC); }
+  .quick-card--green .quick-card__txt b { color: #065F54; }
+  .quick-card--green .quick-card__txt small { color: #0B7268; }
+  .quick-card--orange .quick-card__txt b { color: #8A4B00; }
+  .quick-card--orange .quick-card__txt small { color: #A05A00; }
+  .quick-card__ico { background: rgba(255,255,255,.65); }
+  .quick-card--green .quick-card__ico svg { stroke: #0B7268; }
+  .quick-card--orange .quick-card__ico { background: rgba(245,124,0,.16); }
+  .quick-card--orange .quick-card__ico svg { stroke: #B45309; }
+  .quick-card__go { background: rgba(255,255,255,.7); color: inherit; }
+
+  /* ===== ۰.۴۱ — بنر تصویری بازار نیاز (اسلاید نخست پیش‌نمایش) ===== */
+  .need-slide__banner {
+    width: 100%; height: 150px; object-fit: cover; display: block; border-radius: 20px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.06);
+  }
 </style>
 </head>
 <body>
@@ -634,7 +677,6 @@
     </div>
     <div class="quick-row">
       <a class="quick-card quick-card--green" href="#cats">
-        <svg class="quick-card__rays" viewBox="0 0 40 40" aria-hidden="true"><g stroke="#FFD54F" stroke-width="3" stroke-linecap="round" opacity=".75" fill="none"><path d="M8 34 20 22"/><path d="M18 38 30 26"/><path d="M4 24 14 14"/></g></svg>
         <span class="quick-card__txt"><b>به ویترین مینی خوش آمدید</b><small>راهنمای کانال‌ها، گروه‌ها و کسب‌وکارهای محلی</small></span>
         <span class="quick-card__ico"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.3 1 6.2-5.5-3-5.5 3 1-6.2L3 9.5l6.3-.9Z"/></svg></span>
         <span class="quick-card__go">←</span>
@@ -782,6 +824,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>
