@@ -139,8 +139,14 @@
     background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     overflow: hidden; box-shadow: 0 2px 10px rgba(32,42,53,.05); cursor: pointer;
   }
-  .biz-card__img { height: 130px; background: var(--bc, #6B7280); }
+  .biz-card__img { height: 130px; background: var(--bc, #6B7280); position: relative; }
   .biz-card__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* دکمهٔ گرد سفید روی تصویر (طرح مرجع) */
+  .biz-card__go {
+    position: absolute; bottom: 8px; inset-inline-start: 8px; width: 30px; height: 30px; border-radius: 50%;
+    background: #fff; color: #202A35; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,.2);
+  }
   .biz-card__body { padding: 10px 12px 12px; }
   .biz-card__name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
   .biz-card__cat { font-size: 11px; font-weight: 700; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
@@ -161,33 +167,39 @@
   }
 
   /* ── نیاز (هم‌رنگ کارت کانال، الگوی ویترینم) ── */
+  /* بنر بنفش بازار نیاز (طرح مرجع): گرادیان بنفش، تصویرسازی، دکمهٔ سفید */
   .need-card {
-    background: var(--cat-tint, var(--card)); border: 1px solid var(--cat-border, var(--line));
-    border-inline-start: 4px solid var(--cat-color, var(--line)); /* نوار رنگی دسته، عین مرجع */
-    border-radius: var(--radius); padding: 13px; margin-bottom: 10px;
+    position: relative; overflow: hidden; color: #fff;
+    background: linear-gradient(135deg, #7C5CE0, #9B6DE8 55%, #B07CE8);
+    border: 0; border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
+    padding-inline-end: 78px; /* جا برای تصویرسازی سمت چپ */
   }
-  .need-card[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: #FFF6EC;      --cat-border: rgba(249,115,22,0.22); }
-  .need-card[data-cat="service"]       { --cat-color: #3B82F6; --cat-tint: #EFF6FF;       --cat-border: rgba(59,130,246,0.22); }
-  .need-card[data-cat="education"]     { --cat-color: #10B981; --cat-tint: #ECFDF5;     --cat-border: rgba(16,185,129,0.22); }
-  .need-card[data-cat="entertainment"] { --cat-color: #8B5CF6; --cat-tint: #F5F3FF; --cat-border: rgba(139,92,246,0.22); }
-  .need-card[data-cat="news"]          { --cat-color: #6B7280; --cat-tint: #F3F4F6;          --cat-border: rgba(107,114,128,0.22); }
-  .need-card[data-cat="local"]         { --cat-color: #0F766E; --cat-tint: #F0FDFA;         --cat-border: rgba(15,118,110,0.22); }
-  .need-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .need-card__title { font-size: 14px; font-weight: 700; margin: 0; }
-  .need-card__cat { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 5px; color: #fff; background: var(--cat-color, #6B7280); flex-shrink: 0; }
-  .need-card__desc { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .need-card__meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .need-card__art {
+    position: absolute; bottom: 10px; inset-inline-end: 10px; width: 62px; height: 62px;
+    opacity: .95; pointer-events: none;
+  }
+  .need-card[data-cat="shopping"]      { --cat-color: #F97316; }
+  .need-card[data-cat="service"]       { --cat-color: #3B82F6; }
+  .need-card[data-cat="education"]     { --cat-color: #10B981; }
+  .need-card[data-cat="entertainment"] { --cat-color: #8B5CF6; }
+  .need-card[data-cat="news"]          { --cat-color: #6B7280; }
+  .need-card[data-cat="local"]         { --cat-color: #0F766E; }
+  .need-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; position: relative; }
+  .need-card__title { font-size: 14px; font-weight: 700; margin: 0; color: #fff; }
+  .need-card__cat { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 999px; color: #fff; background: rgba(255,255,255,.22); flex-shrink: 0; }
+  .need-card__desc { font-size: 12px; color: rgba(255,255,255,.92); margin-top: 4px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; position: relative; }
+  .need-card__meta { font-size: 12px; color: rgba(255,255,255,.88); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; position: relative; }
   .need-card__meta span { display: inline-flex; align-items: center; gap: 3px; }
   .need-card__meta svg { width: 12px; height: 12px; }
   .need-card__meta svg, .need-card__answers svg {
     stroke: currentColor; fill: none; stroke-width: 1.8;
     stroke-linecap: round; stroke-linejoin: round;
   }
-  .need-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
-  .need-card__answers { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .need-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; position: relative; }
+  .need-card__answers { font-size: 12px; color: rgba(255,255,255,.9); display: inline-flex; align-items: center; gap: 4px; }
   .need-card__answers svg { width: 13px; height: 13px; }
-  .need-card__answers.has { color: #16A34A; font-weight: 600; }
-  .need-card__go { background: var(--cat-color, var(--ink)); color: #fff; padding: 6px 12px; border-radius: 5px; font-size: 12px; font-weight: 600; text-decoration: none; }
+  .need-card__answers.has { color: #fff; font-weight: 700; }
+  .need-card__go { background: #fff; color: #7C3AED; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; text-decoration: none; }
   /* جزئیات نیاز (الگوی need.html ویترینم) */
   .need-answers { margin-top: 14px; }
   .need-answers h3 { font-size: 14px; margin: 0 0 8px; }
@@ -411,42 +423,66 @@
   .bm-del svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
   .bm-open { display: inline-block; font-size: 12px; color: var(--primary); font-weight: 600; text-decoration: none; margin-top: 6px; }
   .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
-  /* ════════ بازطراحی ۰.۳۲ — پالت سبز/فیروزه‌ای، کارت‌های نرم (نمونهٔ تأییدشدهٔ کاربر) ════════ */
+  /* ════════ بازطراحی ۰.۳۶ — سربرگ تصویری و صفحه خانه عین طرح مرجع ════════ */
   .header {
-    background:
-      linear-gradient(200deg, rgba(8,121,111,.78), rgba(12,155,131,.66) 55%, rgba(5,86,79,.86)),
-      url('assets/header.jpg') center 30% / cover no-repeat;
-    padding: 22px 16px 24px; border-radius: 0 0 20px 20px;
+    position: relative; overflow: hidden; color: #fff;
+    background: linear-gradient(180deg, #12A99A 0%, #0C9B83 48%, #08796F 100%);
+    padding: 18px 16px 24px; border-radius: 0 0 22px 22px;
   }
-  .header h1 { font-size: 22px; }
-  .header p { font-size: 13px; opacity: .92; }
-  .bell-btn { background: rgba(255,255,255,.16); border-radius: 12px; }
-  .search { border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(5,86,79,.20); margin-top: 16px; }
-  .quick-row { display: flex; gap: 8px; margin-top: 14px; }
-  .quick-pill {
-    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    min-height: 40px; border: 1px solid rgba(255,255,255,.5); color: #fff;
-    background: rgba(255,255,255,.14); border-radius: 12px;
-    font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none;
+  .header__scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .header-row, .search, .quick-row { position: relative; z-index: 1; }
+  .header__brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .header__logo { width: 44px; height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 3px 6px rgba(0,0,0,.18)); }
+  .header__logo svg { width: 40px; height: 40px; }
+  .header__titles { min-width: 0; }
+  .header h1 { font-size: 21px; font-weight: 800; }
+  .header h1 em { font-style: normal; color: #FFD166; }
+  .header p { font-size: 12px; opacity: .92; margin-top: 2px; }
+  .bell-btn { background: rgba(255,255,255,.18); border-radius: 12px; }
+  .search { border-radius: 999px; padding: 12px 16px; box-shadow: 0 6px 18px rgba(5,86,79,.22); margin-top: 16px; }
+  /* دو کارت معرفی و دسترسی سریع (طرح مرجع) */
+  .quick-row { display: flex; gap: 10px; margin-top: 16px; }
+  .quick-card {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none;
+    border-radius: 16px; padding: 11px 10px; min-height: 76px;
+    box-shadow: 0 6px 16px rgba(5,86,79,.18);
   }
+  .quick-card--green { background: linear-gradient(135deg, #14B3A2, #08796F); }
+  .quick-card--orange { background: linear-gradient(135deg, #FFA53D, #F97316); }
+  .quick-card__ico { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; background: rgba(255,255,255,.24); display: flex; align-items: center; justify-content: center; }
+  .quick-card__ico svg { width: 19px; height: 19px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .quick-card__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .quick-card__txt b { font-size: 11.5px; font-weight: 800; line-height: 1.55; }
+  .quick-card__txt small { font-size: 9.5px; opacity: .92; line-height: 1.6; }
+  .quick-card__go { font-weight: 800; opacity: .9; flex-shrink: 0; }
   .ch-card, .biz-card, .need-card, .slide { box-shadow: 0 2px 12px rgba(32,42,53,.05); }
+  /* سرصفحهٔ بخش‌ها: آیکون رنگی کنار عنوان، پیوند سادهٔ «همه» (طرح مرجع) */
   .section-head a {
     font-size: 11.5px; font-weight: 700; color: var(--primary);
-    background: var(--primary-soft); padding: 4px 10px; border-radius: 20px;
+    background: none; padding: 0; border-radius: 0;
   }
-  /* کاشی‌های دسته در خانه: گرید رنگی — minmax(0,1fr) تا هیچ کاشی از عرض بیرون نزند */
+  .section-head h2 { display: inline-flex; align-items: center; gap: 7px; }
+  .sec-ico { width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary-soft); color: var(--primary); flex-shrink: 0; }
+  .sec-ico svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sec-ico--crown { background: #FFF6E0; color: #D97706; }
+  .sec-ico--crown svg { fill: currentColor; stroke: currentColor; }
+  .sec-ico--store { background: #FEECEC; color: #DC2626; }
+  .sec-ico--mega { background: #FEECEC; color: #DC2626; }
+  /* کاشی‌های دسته در خانه: گرید رنگی عین طرح مرجع — minmax(0,1fr) تا هیچ کاشی از عرض بیرون نزند */
   .chips-home { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; overflow: visible; }
   .chips-home .cat-chip {
-    flex-direction: column; gap: 6px; min-height: 66px; justify-content: center;
-    border: 0; font-size: 10.5px; font-weight: 700; text-align: center;
-    white-space: normal; padding: 8px 4px; line-height: 1.4; overflow: hidden; min-width: 0;
+    flex-direction: column; gap: 7px; min-height: 74px; justify-content: center;
+    border: 0; border-radius: 16px; font-size: 10.5px; font-weight: 700; text-align: center;
+    white-space: normal; padding: 9px 4px; line-height: 1.4; overflow: hidden; min-width: 0;
+    box-shadow: 0 2px 8px rgba(32,42,53,.05);
   }
   .chips-home .cat-chip:nth-child(5n+1) { background: #E6F4F1; color: #08796F; }
   .chips-home .cat-chip:nth-child(5n+2) { background: #EAF3FE; color: #2563EB; }
   .chips-home .cat-chip:nth-child(5n+3) { background: #FFF3E6; color: #D97706; }
   .chips-home .cat-chip:nth-child(5n+4) { background: #EEF2FB; color: #6D5BD0; }
   .chips-home .cat-chip:nth-child(5n+5) { background: #EAF9F1; color: #0E9F6E; }
-  .chips-home .cat-chip svg { width: 20px; height: 20px; }
+  .chips-home .cat-chip:nth-child(5n+6) { background: #FDECF2; color: #DB2777; }
+  .chips-home .cat-chip svg { width: 22px; height: 22px; }
   /* اسلایدر کانال منتخب — تا لبهٔ صفحه با لبهٔ داخلی ۱۶px تا پیکِ کارت کناری
      عمدی و کامل دیده شود، نه کارتی بریده */
   .feat-track {
@@ -455,10 +491,26 @@
   }
   .feat-track::-webkit-scrollbar { display: none; }
   .feat-card {
-    display: block; /* ch-card را بازمی‌گرداند به جریان عادی؛ وگرنه CTA عمودی می‌شود */
-    min-width: 88%; scroll-snap-align: start; background: #fff; border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 14px; box-shadow: 0 2px 12px rgba(32,42,53,.05);
+    display: flex; /* چیدمان طرح مرجع: تصویر یک‌سو، اطلاعات و CTA سوی دیگر */
+    gap: 12px; min-width: 88%; scroll-snap-align: start; background: #fff; border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 12px; box-shadow: 0 2px 12px rgba(32,42,53,.05);
   }
+  .feat-visual {
+    width: 116px; min-height: 132px; flex: 0 0 116px; border-radius: 12px; position: relative;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .feat-visual__avatar {
+    width: 54px; height: 54px; border-radius: 50%; background: #fff; color: var(--fc, #08796F);
+    font-size: 23px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 4px 10px rgba(0,0,0,.16);
+  }
+  .feat-visual__avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .feat-visual__cat {
+    position: absolute; bottom: 7px; inset-inline: 7px; text-align: center;
+    background: rgba(255,255,255,.92); color: #202A35; font-size: 10px; font-weight: 700;
+    border-radius: 999px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .feat-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .feat-head { display: flex; align-items: center; gap: 10px; }
   .feat-avatar {
     width: 46px; height: 46px; border-radius: 14px; color: #fff; font-size: 20px; font-weight: 800;
@@ -467,19 +519,29 @@
   .feat-avatar img { width: 100%; height: 100%; object-fit: cover; }
   .feat-name { font-size: 15px; font-weight: 800; }
   .feat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .feat-desc { font-size: 12.5px; color: var(--ink); opacity: .85; margin-top: 10px; line-height: 1.8; }
+  .feat-desc { font-size: 12.5px; color: var(--ink); opacity: .85; margin-top: 10px; line-height: 1.8;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .feat-chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .feat-chip { font-size: 10.5px; font-weight: 700; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; }
   .feat-cta {
-    margin-top: 12px; min-height: 40px; display: flex; align-items: center; justify-content: center;
-    background: var(--primary); color: #fff; border-radius: 12px; font-size: 13px; font-weight: 700;
+    margin-top: auto; padding-top: 10px; min-height: 38px; display: flex; align-items: center; justify-content: center;
+    background: var(--primary); color: #fff; border-radius: 11px; font-size: 12.5px; font-weight: 700;
   }
+  .feat-body .feat-cta { margin-top: auto; }
+  .feat-desc + .feat-chips { margin-top: 8px; }
+  .feat-body > .feat-cta { margin-top: 12px; }
   .feat-dots { display: flex; gap: 5px; justify-content: center; margin-top: 10px; }
   .feat-dots span { width: 6px; height: 6px; border-radius: 50%; background: #C9D4D6; transition: .2s; }
   .feat-dots span.on { width: 18px; border-radius: 4px; background: var(--primary); }
-  /* نوار پایین */
-  .navbar { border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(32,42,53,.06); }
+  /* نوار پایین: گردِ بالا، دکمهٔ ثبت دایره‌ای برجسته در مرکز (طرح مرجع) */
+  .navbar {
+    border-top: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(32,42,53,.09);
+  }
+  .nav-item { white-space: nowrap; }
   .nav-center .fab {
-    border-radius: 16px; background: linear-gradient(160deg, var(--teal), var(--primary));
-    box-shadow: 0 6px 16px rgba(8,121,111,.4);
+    border-radius: 50%; border: 4px solid #fff;
+    background: linear-gradient(160deg, #14B3A2, var(--primary));
+    box-shadow: 0 6px 16px rgba(8,121,111,.45);
   }
   #toast { border-radius: 12px; }
 </style>
@@ -488,21 +550,55 @@
 <div class="app">
 
   <header class="header">
+    <!-- منظر تصویری سربرگ (طرح مرجع): ابر، خط آسمان شهر با برج، درخت‌ها -->
+    <svg class="header__scene" viewBox="0 0 480 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g fill="#fff" opacity=".16">
+        <ellipse cx="86" cy="38" rx="36" ry="12"/><ellipse cx="118" cy="31" rx="22" ry="9"/>
+        <ellipse cx="368" cy="50" rx="42" ry="13"/><ellipse cx="404" cy="43" rx="24" ry="10"/>
+        <ellipse cx="240" cy="24" rx="26" ry="9"/>
+      </g>
+      <g fill="rgba(4,62,55,.34)">
+        <path d="M0 200 V152 h26 v-16 h14 v16 h30 v-24 h16 v24 h22 v-38 h14 v38 h26 v-18 h16 v18 h24 v-28 h14 v28 h28 v-20 h16 v20 h24 v-30 h14 v30 h26 v-16 h16 v16 h26 v-24 h14 v24 h26 v-14 h16 v14 h30 v-20 h14 v20 h26 v-16 h16 v16 h22 V200 Z"/>
+      </g>
+      <g fill="rgba(3,50,44,.5)">
+        <rect x="226" y="98" width="8" height="102"/>
+        <path d="M220 122 h20 l-3 -16 h-14 z"/>
+        <ellipse cx="230" cy="102" rx="11" ry="9"/>
+        <rect x="228" y="70" width="4" height="28"/>
+      </g>
+      <g fill="rgba(3,50,44,.55)">
+        <circle cx="26" cy="182" r="24"/><rect x="21" y="188" width="10" height="16"/>
+        <circle cx="454" cy="186" r="26"/><rect x="449" y="192" width="10" height="12"/>
+      </g>
+    </svg>
     <div class="header-row">
-      <h1>ویترین مینی</h1>
+      <div class="header__brand">
+        <span class="header__logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M10 16 h28 l-3 26 a4 4 0 0 1-4 3 H17 a4 4 0 0 1-4-3 Z" fill="#FF8A16"/><path d="M17 16 v-3 a7 7 0 0 1 14 0 v3" stroke="#FF8A16" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="33" cy="33" r="10" fill="#16A34A"/><path d="m28.5 33 3.2 3.2 6-6.4" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="header__titles">
+          <h1>ویترین <em>مینی</em></h1>
+          <p>کانال‌ها، گروه‌ها و کسب‌وکارهای محلی — در یک جا</p>
+        </div>
+      </div>
       <button class="bell-btn" id="bellBtn" aria-label="اعلان‌ها">
         <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
         <span class="bell-badge" id="bellBadge" hidden></span>
       </button>
     </div>
-    <p>کانال‌ها، گروه‌ها و کسب‌وکارهای محلی — در یک جا</p>
     <div class="search">
       <span class="s-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
       <input id="searchInput" type="search" placeholder="چی می‌خوای پیدا کنی؟" autocomplete="off">
     </div>
     <div class="quick-row">
-      <a class="quick-pill" href="#cats">همهٔ کانال‌ها ←</a>
-      <a class="quick-pill" href="#biz">کسب‌وکارهای محلی ←</a>
+      <a class="quick-card quick-card--green" href="#cats">
+        <span class="quick-card__ico"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.3 1 6.2-5.5-3-5.5 3 1-6.2L3 9.5l6.3-.9Z"/></svg></span>
+        <span class="quick-card__txt"><b>به ویترین مینی خوش آمدید</b><small>راهنمای کانال‌ها، گروه‌ها و کسب‌وکارهای محلی</small></span>
+        <span class="quick-card__go">←</span>
+      </a>
+      <a class="quick-card quick-card--orange" href="#cats">
+        <span class="quick-card__ico"><svg viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg></span>
+        <span class="quick-card__txt"><b>کانال منتخب</b><small>از برترین کانال‌های محلی</small></span>
+        <span class="quick-card__go">←</span>
+      </a>
     </div>
     <div class="bell-panel" id="bellPanel" hidden>
       <div class="bell-panel__head">اعلان‌ها <button id="bellClose" aria-label="بستن">✕</button></div>
@@ -512,21 +608,23 @@
 
   <!-- خانه -->
   <section id="view-home">
-    <div class="slides" id="slides"></div>
+    <!-- اسلایدهای اعلان: فعلاً پنهان — محتوایشان با کارت‌های معرفی تکراری شده؛
+         با بازکردن این نمایش دوباره فعال می‌شود -->
+    <div class="slides" id="slides" hidden></div>
     <div class="section">
-      <div class="section-head"><h2>کانال منتخب</h2><a href="#cats">همهٔ کانال‌ها</a></div>
+      <div class="section-head"><h2><span class="sec-ico sec-ico--crown"><svg viewBox="0 0 24 24"><path d="M3 17 5 7l5 4 2-6 2 6 5-4 2 10Z"/><path d="M5 20h14"/></svg></span>کانال منتخب</h2><a href="#cats">همهٔ کانال‌ها ←</a></div>
       <div id="featuredBox"></div>
     </div>
     <div class="section">
-      <div class="section-head"><h2>دسته‌بندی‌ها</h2><a href="#cats">همهٔ کانال‌ها</a></div>
+      <div class="section-head"><h2><span class="sec-ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span>دسته‌بندی‌ها</h2><a href="#cats">همه ←</a></div>
       <div class="cat-chips chips-home"></div>
     </div>
     <div class="section">
-      <div class="section-head"><h2>کسب‌وکارهای محلی</h2><a href="#biz">همه ←</a></div>
+      <div class="section-head"><h2><span class="sec-ico sec-ico--store"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H6.7a1.5 1.5 0 0 1-1.5-1.3Z"/><path d="M8.5 9V6.5A3.5 3.5 0 0 1 12 3a3.5 3.5 0 0 1 3.5 3.5V9"/></svg></span>کسب‌وکارهای محلی</h2><a href="#biz">همه ←</a></div>
       <div id="bizList"></div>
     </div>
     <div class="section">
-      <div class="section-head"><h2>بازار نیاز</h2><a href="#needs">همهٔ نیازها</a></div>
+      <div class="section-head"><h2><span class="sec-ico sec-ico--mega"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M14 8a5 5 0 0 1 0 8"/><path d="M17 5a9 9 0 0 1 0 14"/></svg></span>بازار نیاز</h2><a href="#needs">همهٔ نیازها ←</a></div>
       <div id="needPreview"></div>
     </div>
   </section>
@@ -639,6 +737,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

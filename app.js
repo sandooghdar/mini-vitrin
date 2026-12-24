@@ -440,15 +440,19 @@
       ? `<span class="vtick" title="تأییدشده توسط ایتا">${icon('check')}</span>` : '';
     return `
       <div class="feat-card ch-card" data-cat="${esc(c.category || '')}" data-id="${c.id}">
-        <div class="feat-head">
-          <div class="feat-avatar" style="background:${cat.color}">${avatar}</div>
-          <div class="feat-titlebox">
-            <div class="ch-name-row"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
-            <div class="feat-sub">${esc(cat.label)}${members ? ` · ${faDigits(members)} عضو` : ''}</div>
+        <div class="feat-body">
+          <div class="ch-name-row"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
+          <div class="feat-chips">
+            ${members ? `<span class="feat-chip">${faDigits(members)} عضو</span>` : ''}
+            <span class="feat-chip">کانال</span>
           </div>
+          ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 140))}</div>` : ''}
+          <div class="feat-cta">مشاهده کانال ←</div>
         </div>
-        ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 140))}</div>` : ''}
-        <div class="feat-cta">مشاهده کانال ←</div>
+        <div class="feat-visual" style="background:linear-gradient(160deg,${cat.color},${cat.color}B8);--fc:${cat.color}">
+          <div class="feat-visual__avatar">${avatar}</div>
+          <span class="feat-visual__cat">${esc(cat.label)}</span>
+        </div>
       </div>`;
   }
 
@@ -517,7 +521,12 @@
         `<button class="cat-chip ${state.cat === k ? 'active' : ''}" data-cat="${k}"
            style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
-    document.querySelectorAll('.cat-chips:not(#needChips)').forEach((el) => { el.innerHTML = html; }); // ردیف نیازها جدا است
+    document.querySelectorAll('.cat-chips:not(#needChips)').forEach((el) => {
+      // گرید خانه بدون دکمهٔ «همه» است (طرح مرجع: فقط کاشی دسته‌ها)
+      el.innerHTML = el.classList.contains('chips-home')
+        ? html.replace(/^<button[^>]*data-cat="">همه<\/button>/, '')
+        : html;
+    }); // ردیف نیازها جدا است
   }
 
   function renderBusinesses() {
@@ -582,7 +591,7 @@
     const label = cat ? cat.label : 'کسب‌وکار';
     return `
       <div class="biz-card" ${b.id ? `data-id="${b.id}"` : ''} style="--bc:${color}">
-        <div class="biz-card__img">${bizImage(b)}</div>
+        <div class="biz-card__img">${bizImage(b)}<span class="biz-card__go">←</span></div>
         <div class="biz-card__body">
           <div class="biz-card__name">${esc(b.name)}</div>
           <div class="biz-card__cat" style="color:${color}">${icon(cat ? cat.icon : 'store')} ${label}</div>
@@ -598,6 +607,13 @@
       : '<span class="need-card__answers">هنوز پاسخی نیست</span>';
     return `
       <article class="need-card" data-cat="${esc(n.category || 'news')}">
+        <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="14" y="12" width="30" height="44" rx="4"/>
+          <rect x="22" y="7" width="14" height="9" rx="3" fill="#fff" stroke="none"/>
+          <path d="M21 28 h16 M21 36 h16 M21 44 h10"/>
+          <path d="M50 34 l16 -9 v24 l-16 -9 z" fill="#fff" stroke="none"/>
+          <path d="M50 42 h-5"/>
+        </svg>
         <div class="need-card__top">
           <h3 class="need-card__title">${esc(n.title)}</h3>
           <span class="need-card__cat">${esc(cat.label)}</span>
