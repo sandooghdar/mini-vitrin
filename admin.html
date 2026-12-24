@@ -116,6 +116,8 @@
       ${r.verify_code ? `<div class="meta">کد مالکیت: <code dir="ltr">${esc(r.verify_code)}</code> — اگر در بیو کانال باشد، نبض خودکار تأیید می‌کند</div>` : ''}
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
+        <button class="btn-g" data-act="edit" data-table="channel_submissions" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="channel_submissions" data-id="${r.id}">حذف</button>
         ${r.status === 'pending' ? `
           <button class="btn-p" data-act="approve" data-id="${r.id}">تأیید</button>
           <button class="btn-d" data-act="reject" data-id="${r.id}">رد</button>
@@ -130,7 +132,8 @@
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         <button class="btn-g" data-act="chToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'approved' ? 'پنهان' : 'نمایش'}</button>
-        <button class="btn-d" data-act="chDel" data-id="${r.id}">حذف</button>
+        <button class="btn-g" data-act="edit" data-table="channels" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="channels" data-id="${r.id}">حذف</button>
       </div>
     </div>`;
   }
@@ -142,7 +145,8 @@
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         <button class="btn-g" data-act="needToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'open' ? 'بستن' : 'بازکردن'}</button>
-        <button class="btn-d" data-act="needDel" data-id="${r.id}">حذف</button>
+        <button class="btn-g" data-act="edit" data-table="needs" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="needs" data-id="${r.id}">حذف</button>
       </div>
     </div>`;
   }
@@ -155,6 +159,8 @@
       <div class="row">
         <span class="badge b-${esc(r.status)}">${statusFa(r.status)}</span>
         <button class="btn-g" data-act="bizToggle" data-id="${r.id}" data-st="${r.status}">${r.status === 'approved' ? 'مخفی' : 'نمایش'}</button>
+        <button class="btn-g" data-act="edit" data-table="businesses" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="businesses" data-id="${r.id}">حذف</button>
       </div>
     </div>`;
   }
@@ -186,6 +192,8 @@
       <div class="row">
         ${r.status !== 'active' ? `<button class="btn-g" data-act="adActivate" data-id="${r.id}">فعال‌سازی</button>` : ''}
         ${r.status === 'active' ? `<button class="btn-g" data-act="adDone" data-id="${r.id}">پایان تبلیغ</button>` : ''}
+        <button class="btn-g" data-act="edit" data-table="ads" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="ads" data-id="${r.id}">حذف</button>
       </div>
     </div>`;
   }
@@ -257,11 +265,26 @@
       if (act === 'reject') await api('setSubmissionStatus', { id, status: 'rejected' });
       if (act === 'close') await api('setSubmissionStatus', { id, status: 'closed' });
       if (act === 'chToggle') await api('setChannelStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
-      if (act === 'chDel') { if (!confirm('کانال حذف شود؟')) { b.disabled = false; return; } await api('deleteChannel', { id }); }
       if (act === 'needToggle') await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' });
-      if (act === 'needDel') { if (!confirm('نیاز حذف شود؟')) { b.disabled = false; return; } await api('deleteNeed', { id }); }
       if (act === 'bizToggle') await api('setBusinessStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
       if (act === 'bizSync') await api('syncBusinessRows'); // نتیجه با رفرش خودکارِ بعد از اکشن دیده می‌شود
+      if (act === 'edit') {
+        const key = { channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads' }[b.dataset.table];
+        const r = ((cache || {})[key] || []).find((x) => Number(x.id) === id);
+        if (!r) throw new Error('ردیف پیدا نشد؛ تازه‌سازی کنید');
+        const isAd = b.dataset.table === 'ads';
+        const nameKey = (isAd || b.dataset.table === 'needs') ? 'title' : 'name';
+        const textKey = isAd ? 'text' : (b.dataset.table === 'businesses' ? 'text' : 'description');
+        const nn = prompt('نام تازه:', r[nameKey] || '');
+        if (nn === null) { b.disabled = false; return; }
+        const tt = prompt('توضیح تازه (خالی یعنی پاک شدن):', r[textKey] || '');
+        if (tt === null) { b.disabled = false; return; }
+        await api('editRow', { table: b.dataset.table, id, fields: { [nameKey]: nn.trim(), [textKey]: tt.trim() } });
+      }
+      if (act === 'del') {
+        if (!confirm('این ردیف برای همیشه حذف شود؟')) { b.disabled = false; return; }
+        await api('deleteRow', { table: b.dataset.table, id });
+      }
       if (act === 'adActivate') await api('setAdStatus', { id, status: 'active' });
       if (act === 'adDone') await api('setAdStatus', { id, status: 'done' });
       toast('انجام شد');

@@ -27,6 +27,8 @@ const ACTIONS = [
   "addAd",                // سفارش تبلیغ تازه
   "setAdStatus",          // فعال‌سازی/پایان تبلیغ (جایگاه تبلیغ)
   "syncBusinessRows",     // ساخت ردیف businesses برای ثبت‌های تأییدشدهٔ جاافتاده
+  "editRow",              // ویرایش نام/متن یک ردیف از هر جدول
+  "deleteRow",            // حذف ردیف از هر جدول (همهٔ تب‌ها)
 ];
 
 function json(body: unknown, status = 200): Response {
@@ -153,7 +155,7 @@ Deno.serve(async (req) => {
           const link = String(sub.link || "");
           if (sub.kind === "business") {
             // کسب‌وکار فقط در جدول businesses می‌رود (نه channels)
-            const bdup = await restSelect("businesses", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+            const bdup = await restSelect("businesses", `select=id&link=eq.${encodeURIComponent(link)}&limit=1`);
             if (bdup.length === 0) {
               await restInsert("businesses", {
                 name: sub.name,
@@ -166,7 +168,7 @@ Deno.serve(async (req) => {
             }
           } else {
             // کانال/گروه → جدول channels (بدون تکرار لینک)
-            const dup = await restSelect("channels", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+            const dup = await restSelect("channels", `select=id&link=eq.${encodeURIComponent(link)}&limit=1`);
             if (dup.length === 0) {
               await restInsert("channels", {
                 name: sub.name,
@@ -260,7 +262,7 @@ Deno.serve(async (req) => {
       for (const s of subs as Record<string, unknown>[]) {
         const link = String(s.link || "");
         if (!link) continue;
-        const dup = await restSelect("businesses", `select=id&link=${encodeURIComponent(link)}&limit=1`);
+        const dup = await restSelect("businesses", `select=id&link=eq.${encodeURIComponent(link)}&limit=1`);
         if (dup.length === 0) {
           await restInsert("businesses", {
             name: s.name,
@@ -274,6 +276,33 @@ Deno.serve(async (req) => {
         }
       }
       return json({ ok: true, created });
+    }
+
+    // ── ویرایش یک ردیف (نام/متن) — جدول‌های مجاز بسته‌اند ──
+    if (action === "editRow") {
+      const { table, id, fields } = body as { table: string; id: number; fields: Record<string, unknown> };
+      const cols: Record<string, string[]> = {
+        channels: ["name", "description"],
+        needs: ["title", "description"],
+        businesses: ["name", "text"],
+        channel_submissions: ["name", "description"],
+        ads: ["title", "contact", "text"],
+      };
+      if (!cols[table] || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      const patch: Record<string, unknown> = {};
+      for (const k of cols[table]) if (fields && k in fields) patch[k] = fields[k];
+      if (Object.keys(patch).length === 0) return json({ ok: false, error: "چیزی برای ویرایش نیست" }, 400);
+      await restPatch(table, `id=eq.${id}`, patch);
+      return json({ ok: true });
+    }
+
+    // ── حذف یک ردیف — جدول‌های مجاز بسته‌اند ──
+    if (action === "deleteRow") {
+      const { table, id } = body as { table: string; id: number };
+      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads"];
+      if (!allowed.includes(table) || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      await restDelete(table, `id=eq.${id}`);
+      return json({ ok: true });
     }
 
     // ── تبلیغات: سفارش تازه ──
