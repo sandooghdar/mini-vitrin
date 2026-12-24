@@ -524,19 +524,38 @@
     const list = state.businesses || CFG.BUSINESSES;
     // خواستهٔ کاربر ۰.۳۰: داشبورد از هر بخش فقط ۳ کارتِ تازه‌ترین
     // (الگوریتم نمایش در آینده بر اساس سیاست سایت عوض می‌شود)
-    $('#bizList').innerHTML = list.slice(0, 3).map(bizCard).join('');
+    $('#bizList').innerHTML = `<div class="biz-slider">${list.slice(0, 3).map(bizCard).join('')}</div>`;
   }
 
-  // کارت کسب‌وکار: آیکون و رنگ از دسته‌بندی (هویت هر کارت)، ارتفاع ثابت
+  // کارت تصویری کسب‌وکار (گام نمونهٔ مرجع): تصویر بالا، نام و دسته پایین.
+  // تصویر = صحنهٔ SVG پیش‌فرضِ متناسب با دسته (بدون storage و بدون آپلود)؛
   // کارت‌های REST شناسه دارند و کلیک رویشان نمای بازشدهٔ کارت را می‌گشاید
+  const BIZ_SCENES = {
+    shopping: '<rect x="150" y="92" width="100" height="88" rx="10" fill="#fff" opacity=".95"/><path d="M165 92 v-12 a35 35 0 0 1 70 0 v12" stroke="#fff" stroke-width="10" fill="none" opacity=".95"/><rect x="118" y="148" width="34" height="32" rx="6" fill="#fff" opacity=".55"/><rect x="248" y="138" width="40" height="42" rx="6" fill="#fff" opacity=".55"/>',
+    service: '<g fill="#fff" opacity=".95"><circle cx="200" cy="122" r="38"/><rect x="190" y="74" width="20" height="96" rx="8"/><rect x="190" y="74" width="20" height="96" rx="8" transform="rotate(45 200 122)"/><rect x="190" y="74" width="20" height="96" rx="8" transform="rotate(90 200 122)"/><rect x="190" y="74" width="20" height="96" rx="8" transform="rotate(135 200 122)"/></g><circle cx="200" cy="122" r="15" fill="url(#g)"/>',
+    education: '<path d="M118 96 q42 -20 82 -2 v74 q-40 -16 -82 2 z" fill="#fff" opacity=".95"/><path d="M282 96 q-42 -20 -82 -2 v74 q40 -16 82 2 z" fill="#fff" opacity=".78"/><rect x="192" y="92" width="16" height="78" rx="4" fill="#fff" opacity=".6"/>',
+    entertainment: '<circle cx="168" cy="162" r="22" fill="#fff" opacity=".95"/><rect x="184" y="82" width="10" height="82" fill="#fff" opacity=".95"/><path d="M194 82 q34 6 34 30 q-16 -14 -34 -11 z" fill="#fff" opacity=".95"/><path d="M262 92 l9 19 21 2 -16 14 5 21 -19 -11 -19 11 5 -21 -16 -14 21 -2 z" fill="#fff" opacity=".8"/>',
+    news: '<rect x="128" y="84" width="144" height="96" rx="8" fill="#fff" opacity=".95"/><rect x="144" y="100" width="54" height="42" rx="4" fill="url(#g)"/><rect x="206" y="102" width="50" height="9" rx="4" fill="url(#g)" opacity=".7"/><rect x="206" y="119" width="50" height="9" rx="4" fill="url(#g)" opacity=".5"/><rect x="144" y="152" width="112" height="9" rx="4" fill="url(#g)" opacity=".5"/>',
+    local: '<rect x="130" y="122" width="140" height="68" rx="6" fill="#fff" opacity=".95"/><path d="M118 122 l16 -36 h132 l16 36 z" fill="#fff" opacity=".82"/><rect x="184" y="146" width="32" height="44" rx="4" fill="url(#g)"/><rect x="144" y="134" width="26" height="18" rx="3" fill="url(#g)" opacity=".6"/><rect x="230" y="134" width="26" height="18" rx="3" fill="url(#g)" opacity=".6"/>',
+  };
+  function bizImage(b) {
+    const cat = CFG.CATEGORIES[b.category];
+    const color = cat ? cat.color : '#6B7280';
+    const scene = BIZ_SCENES[b.category] || BIZ_SCENES.local;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity=".55"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>${scene}</svg>`;
+    return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" loading="lazy">`;
+  }
   function bizCard(b) {
     const cat = CFG.CATEGORIES[b.category];
-    const ic = cat ? cat.icon : (b.icon in ICONS ? b.icon : 'store');
     const color = cat ? cat.color : '#6B7280';
+    const label = cat ? cat.label : 'کسب‌وکار';
     return `
-      <div class="biz-card" ${b.id ? `data-id="${b.id}"` : ''} style="border-inline-start:3px solid ${color}">
-        <div class="biz-icon" style="color:${color};background:${color}1A">${icon(ic)}</div>
-        <div class="biz-body"><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
+      <div class="biz-card" ${b.id ? `data-id="${b.id}"` : ''} style="--bc:${color}">
+        <div class="biz-card__img">${bizImage(b)}</div>
+        <div class="biz-card__body">
+          <div class="biz-card__name">${esc(b.name)}</div>
+          <div class="biz-card__cat" style="color:${color}">${icon(cat ? cat.icon : 'store')} ${label}</div>
+        </div>
       </div>`;
   }
 
@@ -868,7 +887,7 @@
         ${bizCard(w)}
       </div>` : '';
     box.innerHTML = featured + (list.length
-      ? list.map(bizCard).join('')
+      ? `<div class="biz-slider">${list.map(bizCard).join('')}</div>`
       : '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>');
   }
 

@@ -134,19 +134,36 @@
   .mysub-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
   .mysub-code { font-size: 12px; background: var(--bg); border-radius: 6px; padding: 2px 8px; direction: ltr; display: inline-block; }
 
+  /* ── کارت تصویری کسب‌وکار (گام نمونهٔ مرجع): تصویر بالا، نام و دسته پایین ── */
   .biz-card {
-    display: flex; gap: 12px; align-items: center; background: var(--card);
-    border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px;
-    min-height: 64px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    overflow: hidden; box-shadow: 0 2px 10px rgba(32,42,53,.05); cursor: pointer;
   }
+  .biz-card__img { height: 110px; background: var(--bc, #6B7280); }
+  .biz-card__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .biz-card__body { padding: 10px 12px 12px; }
+  .biz-card__name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+  .biz-card__cat { font-size: 11px; font-weight: 700; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
+  .biz-card__cat svg { width: 13px; height: 13px; }
+  /* آیکون کارت در نمای جزئیات کسب‌وکار (همچنان به‌کار می‌رود) */
   .biz-icon { font-size: 24px; width: 40px; height: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
-  .biz-name { font-size: 14px; font-weight: 700; }
-  .biz-body { min-width: 0; flex: 1; }
-  .biz-text { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* اسلایدی در موبایل، چندستونه در نمایشگر بزرگ‌تر (عین الگوی feat-track) */
+  .biz-slider {
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none; padding-inline: 16px; margin-inline: -16px; scroll-padding-inline: 16px;
+    padding-bottom: 4px;
+  }
+  .biz-slider::-webkit-scrollbar { display: none; }
+  .biz-slider .biz-card { min-width: min(72%, 260px); scroll-snap-align: start; }
+  @media (min-width: 640px) {
+    .biz-slider { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; padding-bottom: 0; }
+    .biz-slider .biz-card { min-width: 0; width: calc(33.33% - 8px); }
+  }
 
   /* ── نیاز (هم‌رنگ کارت کانال، الگوی ویترینم) ── */
   .need-card {
     background: var(--cat-tint, var(--card)); border: 1px solid var(--cat-border, var(--line));
+    border-inline-start: 4px solid var(--cat-color, var(--line)); /* نوار رنگی دسته، عین مرجع */
     border-radius: var(--radius); padding: 13px; margin-bottom: 10px;
   }
   .need-card[data-cat="shopping"]      { --cat-color: #F97316; --cat-tint: #FFF6EC;      --cat-border: rgba(249,115,22,0.22); }
@@ -622,6 +639,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
