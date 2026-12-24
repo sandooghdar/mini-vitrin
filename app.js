@@ -262,7 +262,7 @@
   async function loadBusinesses() {
     if (state.businesses) return state.businesses;
     try {
-      const rows = await rest('businesses?select=name,text,icon,link&status=eq.approved&order=id.asc&limit=12');
+      const rows = await rest('businesses?select=name,text,icon,link,category&status=eq.approved&order=id.asc&limit=12');
       if (rows.length) { state.businesses = rows; return state.businesses; }
     } catch (e) { /* پشتیبان */ }
     state.businesses = CFG.BUSINESSES;
@@ -415,11 +415,19 @@
   }
 
   function renderBusinesses() {
-    $('#bizList').innerHTML = (state.businesses || CFG.BUSINESSES).map((b) => `
-      <div class="biz-card">
-        <div class="biz-icon">${icon(b.icon in ICONS ? b.icon : "store")}</div>
-        <div><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
-      </div>`).join('');
+    $('#bizList').innerHTML = (state.businesses || CFG.BUSINESSES).map(bizCard).join('');
+  }
+
+  // کارت کسب‌وکار: آیکون و رنگ از دسته‌بندی (هویت هر کارت)، ارتفاع ثابت
+  function bizCard(b) {
+    const cat = CFG.CATEGORIES[b.category];
+    const ic = cat ? cat.icon : (b.icon in ICONS ? b.icon : 'store');
+    const color = cat ? cat.color : '#6B7280';
+    return `
+      <div class="biz-card" style="border-inline-start:3px solid ${color}">
+        <div class="biz-icon" style="color:${color};background:${color}1A">${icon(ic)}</div>
+        <div class="biz-body"><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
+      </div>`;
   }
 
   function needCard(n) {
@@ -727,11 +735,7 @@
     const box = $('#bizPageList');
     const list = state.businesses || CFG.BUSINESSES;
     box.innerHTML = list.length
-      ? list.map((b) => `
-          <div class="biz-card">
-            <div class="biz-icon">${icon(b.icon in ICONS ? b.icon : "store")}</div>
-            <div><div class="biz-name">${esc(b.name)}</div><div class="biz-text">${esc(b.text)}</div></div>
-          </div>`).join('')
+      ? list.map(bizCard).join('')
       : '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>';
   }
 

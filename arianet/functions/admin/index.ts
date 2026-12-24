@@ -91,7 +91,8 @@ async function approveSubmission(REST: string, KEY: string, id: number, note: st
     const bizDup = await restSelect(REST, KEY, "businesses", `link=eq.${encodeURIComponent(String(s.link))}&limit=1`);
     if (!bizDup.length) {
       await restInsert(REST, KEY, "businesses", {
-        name: s.name, text: s.description || "", icon: "store", link: s.link, status: "approved",
+        name: s.name, text: s.description || "", icon: "store", link: s.link,
+        category: s.category || null, status: "approved",
       });
     }
   }

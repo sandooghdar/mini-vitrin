@@ -127,10 +127,12 @@
   .biz-card {
     display: flex; gap: 12px; align-items: center; background: var(--card);
     border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 10px;
+    min-height: 64px;
   }
-  .biz-icon { font-size: 24px; }
+  .biz-icon { font-size: 24px; width: 40px; height: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
   .biz-name { font-size: 14px; font-weight: 700; }
-  .biz-text { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .biz-body { min-width: 0; flex: 1; }
+  .biz-text { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
   /* ── نیاز (هم‌رنگ کارت کانال، الگوی ویترینم) ── */
   .need-card {
@@ -495,8 +497,8 @@
 <div id="toast" role="status"></div>
 
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
-<script src="config.js?v=10"></script>
+<script src="config.js?v=11"></script>
 <script src="auth.js?v=10"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
