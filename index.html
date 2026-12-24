@@ -7,9 +7,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
 <style>
   :root {
-    --primary: #0F766E; --primary-dark: #115E59; --primary-soft: #0F766E1a;
-    --ink: #1F2937; --muted: #6B7280; --bg: #F4F6F7; --card: #FFFFFF;
-    --line: #E5E7EB; --radius: 5px;
+    --primary: #08796F; --primary-dark: #05564F; --teal: #0C9B83; --accent: #FF8A16;
+    --primary-soft: rgba(8,121,111,.10);
+    --ink: #202A35; --muted: #6B7280; --bg: #F4F7F8; --card: #FFFFFF;
+    --line: #E9EEEF; --radius: 14px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { overflow-x: hidden; } /* هیچ صفحه‌ای اسکرول افقی نمی‌گیرد — عین ویترینم */
@@ -393,6 +394,72 @@
   .bm-del svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; }
   .bm-open { display: inline-block; font-size: 12px; color: var(--primary); font-weight: 600; text-decoration: none; margin-top: 6px; }
   .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  /* ════════ بازطراحی ۰.۳۲ — پالت سبز/فیروزه‌ای، کارت‌های نرم (نمونهٔ تأییدشدهٔ کاربر) ════════ */
+  .header {
+    background:
+      linear-gradient(200deg, rgba(8,121,111,.86), rgba(12,155,131,.76) 55%, rgba(5,86,79,.92)),
+      url('assets/header.jpg') center 35% / cover no-repeat;
+    padding: 22px 16px 24px; border-radius: 0 0 20px 20px;
+  }
+  .header h1 { font-size: 22px; }
+  .header p { font-size: 13px; opacity: .92; }
+  .bell-btn { background: rgba(255,255,255,.16); border-radius: 12px; }
+  .search { border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(5,86,79,.20); margin-top: 16px; }
+  .quick-row { display: flex; gap: 8px; margin-top: 14px; }
+  .quick-pill {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 40px; border: 1px solid rgba(255,255,255,.5); color: #fff;
+    background: rgba(255,255,255,.14); border-radius: 12px;
+    font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none;
+  }
+  .ch-card, .biz-card, .need-card, .slide { box-shadow: 0 2px 12px rgba(32,42,53,.05); }
+  .section-head a {
+    font-size: 11.5px; font-weight: 700; color: var(--primary);
+    background: var(--primary-soft); padding: 4px 10px; border-radius: 20px;
+  }
+  /* کاشی‌های دسته در خانه: گرید رنگی */
+  .chips-home { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; overflow: visible; }
+  .chips-home .cat-chip {
+    flex-direction: column; gap: 6px; min-height: 66px; justify-content: center;
+    border: 0; font-size: 10.5px; font-weight: 700; text-align: center;
+  }
+  .chips-home .cat-chip:nth-child(5n+1) { background: #E6F4F1; color: #08796F; }
+  .chips-home .cat-chip:nth-child(5n+2) { background: #EAF3FE; color: #2563EB; }
+  .chips-home .cat-chip:nth-child(5n+3) { background: #FFF3E6; color: #D97706; }
+  .chips-home .cat-chip:nth-child(5n+4) { background: #EEF2FB; color: #6D5BD0; }
+  .chips-home .cat-chip:nth-child(5n+5) { background: #EAF9F1; color: #0E9F6E; }
+  .chips-home .cat-chip svg { width: 20px; height: 20px; }
+  /* اسلایدر کانال منتخب */
+  .feat-track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
+  .feat-track::-webkit-scrollbar { display: none; }
+  .feat-card {
+    display: block; /* ch-card را بازمی‌گرداند به جریان عادی؛ وگرنه CTA عمودی می‌شود */
+    min-width: 88%; scroll-snap-align: start; background: #fff; border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 14px; box-shadow: 0 2px 12px rgba(32,42,53,.05);
+  }
+  .feat-head { display: flex; align-items: center; gap: 10px; }
+  .feat-avatar {
+    width: 46px; height: 46px; border-radius: 14px; color: #fff; font-size: 20px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; flex: 0 0 46px;
+  }
+  .feat-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .feat-name { font-size: 15px; font-weight: 800; }
+  .feat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .feat-desc { font-size: 12.5px; color: var(--ink); opacity: .85; margin-top: 10px; line-height: 1.8; }
+  .feat-cta {
+    margin-top: 12px; min-height: 40px; display: flex; align-items: center; justify-content: center;
+    background: var(--primary); color: #fff; border-radius: 12px; font-size: 13px; font-weight: 700;
+  }
+  .feat-dots { display: flex; gap: 5px; justify-content: center; margin-top: 10px; }
+  .feat-dots span { width: 6px; height: 6px; border-radius: 50%; background: #C9D4D6; transition: .2s; }
+  .feat-dots span.on { width: 18px; border-radius: 4px; background: var(--primary); }
+  /* نوار پایین */
+  .navbar { border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(32,42,53,.06); }
+  .nav-center .fab {
+    border-radius: 16px; background: linear-gradient(160deg, var(--teal), var(--primary));
+    box-shadow: 0 6px 16px rgba(8,121,111,.4);
+  }
+  #toast { border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -410,6 +477,10 @@
     <div class="search">
       <span class="s-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
       <input id="searchInput" type="search" placeholder="چی می‌خوای پیدا کنی؟" autocomplete="off">
+    </div>
+    <div class="quick-row">
+      <a class="quick-pill" href="#cats">همهٔ کانال‌ها ←</a>
+      <a class="quick-pill" href="#biz">کسب‌وکارهای محلی ←</a>
     </div>
     <div class="bell-panel" id="bellPanel" hidden>
       <div class="bell-panel__head">اعلان‌ها <button id="bellClose" aria-label="بستن">✕</button></div>
@@ -546,6 +617,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

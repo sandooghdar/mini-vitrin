@@ -428,6 +428,30 @@
   }
 
   // کانال منتخب خانه: بیشترین رأی (الگوی «کانال منتخب هفته» ویترینم)
+  // کارت بزرگ «کانال منتخب» (بازطراحی ۰.۳۲) — کلاس ch-card را هم دارد تا
+  // کلیک یکتا و ناوبری همان مسیر همیشگی را برود.
+  function featuredCard(c) {
+    const cat = CFG.CATEGORIES[c.category] || { label: 'سایر', color: '#6B7280' };
+    const members = Number(c.member_count || 0);
+    const avatar = (c.avatar_url || '').trim()
+      ? `<img src="${esc(c.avatar_url)}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.parentNode.textContent='${esc(c.avatar_char || (c.name || 'ک').slice(0, 1))}'">`
+      : esc(c.avatar_char || (c.name || 'ک').slice(0, 1));
+    const vtick = c.eitaa_verified
+      ? `<span class="vtick" title="تأییدشده توسط ایتا">${icon('check')}</span>` : '';
+    return `
+      <div class="feat-card ch-card" data-cat="${esc(c.category || '')}" data-id="${c.id}">
+        <div class="feat-head">
+          <div class="feat-avatar" style="background:${cat.color}">${avatar}</div>
+          <div class="feat-titlebox">
+            <div class="ch-name-row"><span class="feat-name">${esc(c.name)}</span>${vtick}</div>
+            <div class="feat-sub">${esc(cat.label)}${members ? ` · ${faDigits(members)} عضو` : ''}</div>
+          </div>
+        </div>
+        ${(c.description || '').trim() ? `<div class="feat-desc">${esc(c.description.trim().slice(0, 140))}</div>` : ''}
+        <div class="feat-cta">مشاهده کانال ←</div>
+      </div>`;
+  }
+
   function renderFeatured() {
     const box = $('#featuredBox');
     if (!box) return;
@@ -437,10 +461,22 @@
         .catch(() => { box.innerHTML = ''; });
       return;
     }
+    // سه کانال برتر بر پایهٔ رأی — اسلایدر با نقطهٔ ناوبری (بازطراحی ۰.۳۲)
     const top = [...(state.channels || [])]
       .filter((c) => c.kind !== 'group')
-      .sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))[0];
-    box.innerHTML = top ? channelCard(top) : '<div class="empty">هنوز کانالی تأیید نشده است</div>';
+      .sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))
+      .slice(0, 3);
+    if (!top.length) { box.innerHTML = '<div class="empty">هنوز کانالی تأیید نشده است</div>'; return; }
+    box.innerHTML = `<div class="feat-track">${top.map(featuredCard).join('')}</div>
+      <div class="feat-dots">${top.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
+    const track = box.querySelector('.feat-track');
+    const dots = box.querySelectorAll('.feat-dots span');
+    if (track && dots.length > 1) {
+      track.addEventListener('scroll', () => {
+        const i = Math.round(track.scrollLeft / (track.scrollWidth / dots.length));
+        dots.forEach((d, j) => d.classList.toggle('on', j === Math.min(Math.max(i, 0), dots.length - 1)));
+      }, { passive: true });
+    }
   }
 
   function filteredChannels() {
