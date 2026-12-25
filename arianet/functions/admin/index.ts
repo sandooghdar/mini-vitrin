@@ -56,14 +56,19 @@ Deno.serve(async (req) => {
   // دقیقاً مثل شمارش آریانت؛ تا عدد پنل با پنل آریانت یکی بماند.
   // یک فراخوانی RPC (رایگان): امروز را +۱ می‌کند و ردیف‌های این ماه را برمی‌گرداند.
   let usage: Array<{ day: string; n: number }> = [];
+  let usageErr = false;
   try {
     const r = await fetch(`${REST}/rpc/usage_snapshot`, {
       method: "POST",
       headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({ p_fn: "admin" }),
     });
-    if (r.ok) usage = await r.json();
-  } catch { /* شمارنده نباید کار ادمین را بشکند */ }
+    if (r.ok) {
+      const rows = await r.json();
+      // RPC ستون‌ها را d/cnt برمی‌گرداند؛ پنل day/n می‌خواند
+      usage = (Array.isArray(rows) ? rows : []).map((x) => ({ day: x.d ?? x.day, n: Number(x.cnt ?? x.n) }));
+    } else usageErr = true;
+  } catch { usageErr = true; /* شمارنده نباید کار ادمین را بشکند */ }
 
   // ── اولین خط منطق: چک رمز ادمین (هدر پنل یا token بدنه) ──
   if (!ADMIN_PASSWORD) {
@@ -194,6 +199,7 @@ Deno.serve(async (req) => {
           businesses: d.businesses || [],
           ads: d.ads || [],
           usage,
+          usageErr,
         });
       } catch {
         const q = "select=*&order=id.desc&limit=100";

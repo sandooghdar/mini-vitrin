@@ -67,6 +67,7 @@
   <div class="row" style="margin-bottom:10px">
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
     <button class="btn-g" id="logoutBtn">خروج</button>
+    <span class="meta" style="margin-inline-start:auto">نسخهٔ ۰.۴۶</span>
   </div>
   <div id="usageBox" class="card meta" style="margin-bottom:10px" hidden></div>
   <input id="adminSearch" type="search" placeholder="جست‌وجو در این تب (نام، توضیح، لینک…)…" style="margin-bottom:10px">
@@ -100,7 +101,7 @@
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { if (res.status === 401) { showLogin(); throw new Error('رمز ادمین درست نیست'); } throw new Error(d.message || ('خطا ' + res.status)); }
-    if (d && d.usage) setUsage(d.usage); else if (d && !d.error) bumpLocalUsage();
+    if (d && d.usage) setUsage(d.usage, d.usageErr); else if (d && !d.error) bumpLocalUsage();
     return d;
   }
 
@@ -311,7 +312,11 @@
   }
   // شمارندهٔ مصرف: امروز و این ماه (از جدول function_usage که خود تابع پر می‌کند)
   let usageRows = [];
-  function setUsage(u) { usageRows = u || []; renderUsage(usageRows); }
+  function setUsage(u, err) {
+    const box = $('#usageBox');
+    if (err) { box.hidden = false; box.textContent = 'شمارندهٔ مصرف موقتاً در دسترس نیست'; return; }
+    usageRows = u || []; renderUsage(usageRows);
+  }
   function bumpLocalUsage() {
     // هر اکشن موفق = ۱ فراخوانی؛ شمارش محلی تا شمارنده بی‌درنگ بالا برود
     const today = new Date().toLocaleDateString('sv');
