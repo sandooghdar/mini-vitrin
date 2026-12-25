@@ -161,13 +161,16 @@ def upsert(rows):
 
 
 def prune_channel(cid, keep_ids):
-    """حذف پست‌های قبلی کانال که در ۳ پست پربازدید فعلی نیستند — اکسپلور همیشه تازه می‌ماند."""
+    """حذف پست‌های قبلی کانال که در ۳ پست پربازدید فعلی نیستند — اکسپلور همیشه تازه می‌ماند.
+    دقت: شرط باید «و» باشد (≠ به همهٔ نگه‌داشتنی‌ها)؛ با «یا» هر ردیفی جواب می‌داد
+    و پاک‌سازی همه‌چیز را از جمله پست‌های تازه حذف می‌کرد (باگ نسخهٔ ۰.۴۷.۱)."""
     if keep_ids:
         keep = ",".join(f"eitaa_id.neq.{i}" for i in keep_ids)
-        params = {"channel_id": f"eq.{cid}", "or": f"({keep})"}
+        params = {"channel_id": f"eq.{cid}", "and": f"({keep})"}
     else:
         params = {"channel_id": f"eq.{cid}"}
-    requests.delete(f"{REST}/channel_posts", params=params, headers=HDRS, timeout=30)
+    r = requests.delete(f"{REST}/channel_posts", params=params, headers=HDRS, timeout=30)
+    r.raise_for_status()
 
 
 def main():
