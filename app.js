@@ -725,9 +725,6 @@
       <article class="need-card" data-cat="${esc(n.category || 'news')}" style="--cat-color:${cat.color}">
         <div class="need-card__head"><h3 class="need-card__title">${esc(n.title)}</h3></div>
         <div class="need-card__body">
-          <div class="need-card__badge-row">
-            <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
-          </div>
           ${(n.description || '').trim() ? `<p class="need-card__desc">${esc(n.description.trim())}</p>` : ''}
           <div class="need-card__meta">
             ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
@@ -735,17 +732,10 @@
           </div>
           <div class="need-card__foot">
             ${answersBadge}
+            <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
             <a class="need-card__go" href="#need/${n.id}">مشاهده نیاز ←</a>
           </div>
         </div>
-        <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="14" y="12" width="30" height="44" rx="4"/>
-          <rect x="22" y="7" width="14" height="9" rx="3" fill="#C4B5FD" stroke="none"/>
-          <path d="M21 28 h16 M21 36 h16 M21 44 h10" stroke="#10B981"/>
-          <path d="M50 34 l16 -9 v24 l-16 -9 z" fill="#FBBF24" stroke="#F59E0B"/>
-          <path d="M50 42 h-5" stroke="#F59E0B"/>
-          <path d="M69 32 a8 8 0 0 1 0 10" stroke="#F59E0B" opacity=".7"/>
-        </svg>
       </article>`;
   }
 
@@ -766,7 +756,7 @@
     box.innerHTML = `
       <article class="need-card" data-cat="${esc(n.category || 'news')}" style="--cat-color:${cat.color}">
         <div class="need-card__head"><h3 class="need-card__title">${esc(n.title)}</h3></div>
-        <div class="need-card__body" style="padding-inline-end:14px">
+        <div class="need-card__body">
           <div class="need-card__badge-row">
             <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
           </div>
@@ -1061,7 +1051,7 @@
       <div class="xp-actions">
         <button class="xp-act ${liked ? 'on like' : 'like'}" data-act="like" data-xpid="${r.id}">${icon('heart')} <span>${faDigits(fmtMembers(st.likes || 0))}</span></button>
         <button class="xp-act ${saved ? 'on save' : 'save'}" data-act="save" data-xpid="${r.id}">${icon('bookmark')} <span>${faDigits(fmtMembers(st.saves || 0))}</span></button>
-        ${link ? `<a class="xp-go" href="${esc(link)}" target="_blank" rel="noopener noreferrer">مشاهده در ایتا</a>` : ''}
+        ${link ? `<a class="xp-go" href="${esc(link)}">مشاهده در ایتا</a>` : ''}
       </div>
     </article>`;
   }
@@ -1137,7 +1127,7 @@
         xpObserver.unobserve(en.target);
         if (pid && !xpSeen.has(pid)) { xpSeen.add(pid); xpPersist(); bumpXpStat(pid, 'views'); }
       });
-    }, { threshold: 0.5 });
+    }, { threshold: 0.2, rootMargin: '0px 0px -8% 0px' }); // حساس‌تر از قبل: به محض نمایان‌شدنِ بیشترِ کارت، بازدید می‌خورد
     document.querySelectorAll('.xp-card').forEach((c) => xpObserver.observe(c));
   }
 
@@ -1152,6 +1142,8 @@
     try {
       await fetch(`${CFG.API_URL}/post_stats?on_conflict=post_id`, {
         method: 'POST',
+        // keepalive: اگر همین لحظه صفحه به ایتا برود، درخواست ثبت شمارنده لغو نمی‌شود
+        keepalive: true,
         headers: { ...HEADERS, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
       // نکتهٔ مهم: merge-duplicates کل ردیف را جایگزین می‌کند؛ پس هر چهار فیلد باید نوشته شود
       // وگرنه هر bump، بقیهٔ شمارنده‌ها (بازدید/لایک/ذخیره) را صفر می‌کرد (باگ صفرشدن بعد از بازگشت از ایتا).
@@ -1181,9 +1173,10 @@
     if (set.has(pid)) { set.delete(pid); bumpXpStat(pid, field, -1); }
     else { set.add(pid); bumpXpStat(pid, field, 1); }
     xpPersist();
-    // جایگاه‌گیری زنده: با تغییر تعامل، رتبهٔ ۵تایی برترین‌ها همان لحظه به‌روز می‌شود (با حفظ محل اسکرول)
-    const y = window.scrollY;
-    renderExplore().then(() => window.scrollTo(0, y));
+    // بدون رندر دوباره: جایگاه کارت‌ها ثابت می‌ماند و فقط دکمه و عددش عوض می‌شود.
+    // رتبه‌بندی برترین‌ها هنگام ورود دوباره به اکسپلور (رفرش) به‌روز می‌شود.
+    const btn = document.querySelector(`.xp-card[data-xpid="${pid}"] .xp-act[data-act="${act}"]`);
+    if (btn) btn.classList.toggle('on', set.has(pid));
   }
 
   document.addEventListener('click', (e) => {
@@ -1273,7 +1266,7 @@
           ${shareBtn('biz/' + b.id, b.name)}
           ${bookmarkBtn('business', b.id, b.name)}
         </div>
-        ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}" target="_blank" rel="noopener">مشاهده در ایتا</a>` : ''}
+        ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}">مشاهده در ایتا</a>` : ''}
       </div>`;
   }
 

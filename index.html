@@ -215,14 +215,9 @@
   /* Card Header: نوار تمام‌عرض، همان هیو اما پررنگ‌تر/تیره‌تر — خود نوار کانتینر عنوان است */
   .need-card__head { width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--cat-color, #7C3AED) 30%, #fff); padding: 9px 10px; }
   .need-card__title { font-size: 13.5px; font-weight: 800; margin: 0; text-align: right; color: color-mix(in srgb, var(--cat-color, #7C3AED) 55%, #000); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Card Body: بج، توضیح، متا، وضعیت، دکمه و تصویرسازی */
-  .need-card__body { padding: 10px 14px 12px; padding-inline-end: 84px; position: relative; }
-  .need-card__badge-row { display: flex; justify-content: flex-end; margin-bottom: 6px; } /* بج دسته در گوشهٔ چپ */
+  /* Card Body: بج، توضیح، متا، وضعیت، دکمه */
+  .need-card__body { padding: 10px 14px 12px; position: relative; }
   .need-card__cat { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; flex-shrink: 0; }
-  .need-card__art {
-    position: absolute; bottom: 10px; inset-inline-end: 10px; width: 62px; height: 62px;
-    opacity: .95; pointer-events: none;
-  }
   .need-card[data-cat="shopping"]      { --cat-color: #F97316; }
   .need-card[data-cat="service"]       { --cat-color: #3B82F6; }
   .need-card[data-cat="education"]     { --cat-color: #10B981; }
@@ -238,6 +233,7 @@
     stroke-linecap: round; stroke-linejoin: round;
   }
   .need-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; position: relative; flex-wrap: nowrap; }
+  .need-card__foot .need-card__answers { margin-inline-end: auto; } /* پاسخ در راست، چیپ دسته و دکمه در چپ */
   .need-card__answers { font-size: 12px; color: #64748B; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .need-card__answers svg { width: 13px; height: 13px; }
   .need-card__answers.has { color: #7C3AED; font-weight: 700; }
@@ -980,6 +976,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>
