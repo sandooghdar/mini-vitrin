@@ -161,7 +161,7 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'groups', 'register', 'needs', 'account', 'channel', 'need', 'biz'];
+  const VIEWS = ['home', 'cats', 'groups', 'register', 'needs', 'account', 'channel', 'need', 'biz', 'explore'];
   function currentView() {
     const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
@@ -995,6 +995,78 @@
       </div>`;
   }
 
+  // ── اکسپلور پست‌ها: خواندن REST مستقیم از channel_posts (رایگان، صفر اینوکیشن) ──
+  let xpCache = null;
+  let xpCat = 'all';
+
+  function xpTime(iso) {
+    try {
+      const d = new Date(iso);
+      const now = new Date();
+      const hm = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+      if (d.toDateString() === now.toDateString()) return 'امروز ' + hm;
+      const y = new Date(now); y.setDate(y.getDate() - 1);
+      if (d.toDateString() === y.toDateString()) return 'دیروز ' + hm;
+      return d.toLocaleDateString('fa-IR', { month: 'long', day: 'numeric' }) + '، ' + hm;
+    } catch (e) { return 'زمان نامشخص'; }
+  }
+
+  function xpCard(r) {
+    const ch = r.channels || {};
+    const cat = CFG.CATEGORIES[ch.category] || CFG.CATEGORIES.local;
+    const ava = ch.avatar_url
+      ? `<img src="${esc(ch.avatar_url)}" alt="" loading="lazy">`
+      : esc(ch.avatar_char || (ch.name || '؟').slice(0, 1));
+    const text = r.text || '';
+    const media = r.media_url ? `<img class="xp-img" src="${esc(r.media_url)}" alt="" loading="lazy">` : '';
+    const link = (ch.link && r.eitaa_id && !String(ch.link).includes('joinchat'))
+      ? String(ch.link).replace(/\/$/, '') + '/' + r.eitaa_id
+      : ch.link;
+    return `<article class="xp-card">
+      <div class="xp-head">
+        <span class="xp-ava" style="--ac:${cat.color}">${ava}</span>
+        <div style="flex:1;min-width:0">
+          <div class="xp-name">${esc(ch.name || '')}</div>
+          <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}</div>
+        </div>
+        <span class="biz-card__cat" style="color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
+      </div>
+      ${text ? `<div class="xp-text is-clamped">${esc(text)}</div>` : ''}
+      ${media}
+      ${link ? `<a class="xp-go" href="${esc(link)}" target="_blank" rel="noopener">مشاهده در ایتا</a>` : ''}
+    </article>`;
+  }
+
+  function renderXpChips() {
+    const used = new Set(xpCache.map((r) => r.channels && r.channels.category));
+    const cats = ['all', ...Object.keys(CFG.CATEGORIES).filter((k) => used.has(k))];
+    $('#xpChips').innerHTML = cats.map((c) => {
+      const lbl = c === 'all' ? 'همه' : CFG.CATEGORIES[c].label;
+      return `<button class="cat-chip ${xpCat === c ? 'active' : ''}" data-xpcat="${c}">${lbl}</button>`;
+    }).join('');
+  }
+
+  async function renderExplore() {
+    const list = $('#xpList');
+    if (!xpCache) {
+      list.innerHTML = '<div class="xp-empty">در حال بارگذاری…</div>';
+      try {
+        const res = await rest('channel_posts?select=id,text,media_url,posted_at,eitaa_id,channels!inner(id,name,link,avatar_url,avatar_char,category)&order=posted_at.desc.nullslast,id.desc&limit=60');
+        xpCache = Array.isArray(res) ? res : [];
+      } catch (e) { xpCache = []; }
+    }
+    renderXpChips();
+    const rows = xpCat === 'all' ? xpCache : xpCache.filter((r) => r.channels && r.channels.category === xpCat);
+    list.innerHTML = rows.length
+      ? rows.map(xpCard).join('')
+      : '<div class="xp-empty">هنوز پستی جمع‌آوری نشده. جمع‌آوری خودکار هر ۶ ساعت انجام می‌شود.</div>';
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-xpcat]');
+    if (b) { xpCat = b.dataset.xpcat; renderExplore(); }
+  });
+
   function render() {
     const v = currentView();
     VIEWS.forEach((name) => {
@@ -1013,6 +1085,7 @@
     }
     if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
     if (v === 'groups') { renderCatChips(); renderGroups(); }
+    if (v === 'explore') { renderExplore(); }
     if (v === 'needs') { renderNeedForm(); renderNeedChips(); renderNeeds(); }
     if (v === 'account') renderAccount();
     if (v === 'channel') { loadClickStats().then(renderPassport); }

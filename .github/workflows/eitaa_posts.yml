@@ -1,0 +1,30 @@
+# جمع‌آوری خودکار پست‌های اکسپلور (هر ۶ ساعت، مثل نبض)
+# صفر اینوکیشن تابع آریانت: خواندن و نوشتن هر دو با REST مستقیم
+name: جمع‌آوری پست‌های اکسپلور
+
+on:
+  schedule:
+    # هر ۶ ساعت یک بار — ۲۶ دقیقه بعد از نبض زنده تا همزمان نشوند
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  posts:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: نصب کتابخانه‌ها
+        run: pip install requests beautifulsoup4
+
+      - name: اجرای جمع‌آوری پست‌ها
+        env:
+          ARIANET_URL: ${{ secrets.ARIANET_URL }}
+          ARIANET_SERVICE_KEY: ${{ secrets.ARIANET_SERVICE_KEY }}
+        run: python eitaa_posts.py

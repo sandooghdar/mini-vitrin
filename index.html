@@ -160,6 +160,19 @@
   .biz-card__name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
   .biz-card__cat { font-size: 11px; font-weight: 700; margin-top: 4px; display: inline-flex; align-items: center; gap: 4px; }
   .biz-card__cat svg { width: 13px; height: 13px; }
+
+  /* ── اکسپلور پست‌ها ── */
+  .xp-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+  .xp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .xp-ava { width: 34px; height: 34px; border-radius: 50%; background: var(--ac, var(--primary)); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 15px; overflow: hidden; flex: none; }
+  .xp-ava img { width: 100%; height: 100%; object-fit: cover; }
+  .xp-name { font-size: 13px; font-weight: 800; color: var(--ink); }
+  .xp-meta { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .xp-text { font-size: 13.5px; line-height: 1.9; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+  .xp-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+  .xp-img { width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
+  .xp-go { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--primary); text-decoration: none; }
+  .xp-empty { text-align: center; color: var(--muted); padding: 28px 10px; font-size: 13px; }
   /* آیکون کارت در نمای جزئیات کسب‌وکار (همچنان به‌کار می‌رود) */
   .biz-icon { font-size: 24px; width: 40px; height: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
   /* اسلایدی در موبایل، چندستونه در نمایشگر بزرگ‌تر (عین الگوی feat-track) */
@@ -465,6 +478,7 @@
   }
   .quick-card--green { background: linear-gradient(135deg, #00BFA5, #00897B); flex: 1.25; } /* عین نسبت طرح مرجع */
   .quick-card--orange { background: linear-gradient(135deg, #FFB300, #F57C00); }
+  .quick-card--blue { background: linear-gradient(135deg, #42A5F5, #1565C0); }
   .quick-card__rays { display: none; } /* خطوط زرد حذف شد (۰.۴۱) */
   .quick-card__ico { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; background: rgba(255,255,255,.24); display: flex; align-items: center; justify-content: center; }
   .quick-card--orange .quick-card__ico { background: rgba(251,140,0,.9); }
@@ -795,6 +809,11 @@
         <span class="quick-card__txt"><b>کانال منتخب</b><small>از برترین کانال‌های محلی</small></span>
         <span class="quick-card__arrow"><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19"/><path d="M13 6L19 12L13 18"/></svg></span>
       </a>
+      <a class="quick-card quick-card--blue" href="#explore">
+        <span class="quick-card__box"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="17" stroke="#FFFFFF" stroke-width="3.5" fill="none"/><path d="M31 17l-4.4 9.6L17 31l4.4-9.6z" fill="#FFFFFF"/></svg></span>
+        <span class="quick-card__txt"><b>اکسپلور پست‌ها</b><small>آخرین پست‌های کانال‌های عضو، خودکار</small></span>
+        <span class="quick-card__arrow"><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19"/><path d="M13 6L19 12L13 18"/></svg></span>
+      </a>
     </div>
     <div class="bell-panel" id="bellPanel" hidden>
       <div class="bell-panel__head">اعلان‌ها <button id="bellClose" aria-label="بستن">✕</button></div>
@@ -900,6 +919,12 @@
   </section>
 
   <!-- حساب -->
+  <section id="view-explore" hidden>
+    <div class="section-head"><h2>اکسپلور پست‌ها</h2></div>
+    <p class="meta" style="margin:-4px 0 12px">آخرین پست‌های کانال‌های عضو ویترین مینی — جمع‌آوری خودکار هر ۶ ساعت</p>
+    <div id="xpChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+    <div id="xpList"></div>
+  </section>
   <section id="view-account" hidden></section>
 
   <!-- پاسپورت کانال (الگوی channel.html ویترینم) -->
@@ -933,6 +958,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>
