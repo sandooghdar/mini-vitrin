@@ -25,6 +25,7 @@
     eye:           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
     heart:         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2Z"/></svg>',
     bookmark:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4.5L6 21V4Z"/></svg>',
+    star:          '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.3l6.5-.9z"/></svg>',
     chat:          '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
     user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
@@ -722,6 +723,21 @@
       : '<span class="need-card__answers none">پاسخ نیومده</span>';
     return `
       <article class="need-card" data-cat="${esc(n.category || 'news')}" style="--cat-color:${cat.color}">
+        <div class="need-card__head"><h3 class="need-card__title">${esc(n.title)}</h3></div>
+        <div class="need-card__body">
+          <div class="need-card__badge-row">
+            <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
+          </div>
+          ${(n.description || '').trim() ? `<p class="need-card__desc">${esc(n.description.trim())}</p>` : ''}
+          <div class="need-card__meta">
+            ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
+            <span>${icon('clock')} ${when(n.created_at)}</span>
+          </div>
+          <div class="need-card__foot">
+            ${answersBadge}
+            <a class="need-card__go" href="#need/${n.id}">مشاهده نیاز ←</a>
+          </div>
+        </div>
         <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="14" y="12" width="30" height="44" rx="4"/>
           <rect x="22" y="7" width="14" height="9" rx="3" fill="#C4B5FD" stroke="none"/>
@@ -730,19 +746,6 @@
           <path d="M50 42 h-5" stroke="#F59E0B"/>
           <path d="M69 32 a8 8 0 0 1 0 10" stroke="#F59E0B" opacity=".7"/>
         </svg>
-        <div class="need-card__top">
-          <h3 class="need-card__title">${esc(n.title)}</h3>
-          <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
-        </div>
-        ${(n.description || '').trim() ? `<p class="need-card__desc">${esc(n.description.trim())}</p>` : ''}
-        <div class="need-card__meta">
-          ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
-          <span>${icon('clock')} ${when(n.created_at)}</span>
-        </div>
-        <div class="need-card__foot">
-          ${answersBadge}
-          <a class="need-card__go" href="#need/${n.id}">مشاهده نیاز ←</a>
-        </div>
       </article>`;
   }
 
@@ -761,19 +764,21 @@
     const cat = CFG.CATEGORIES[n.category] || { label: 'سایر', color: '#6B7280' };
     await loadBookmarks();
     box.innerHTML = `
-      <article class="need-card" data-cat="${esc(n.category || 'news')}">
-        <div class="need-card__top">
-          <h3 class="need-card__title">${esc(n.title)}</h3>
-          <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
-        </div>
-        ${(n.description || '').trim() ? `<p class="need-card__desc" style="-webkit-line-clamp:unset">${esc(n.description.trim())}</p>` : ''}
-        <div class="need-card__meta">
-          ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
-          <span>${icon('clock')} ${when(n.created_at)}</span>
-        </div>
-        <div class="detail-actions">
-          ${shareBtn('need/' + n.id, n.title)}
-          ${bookmarkBtn('need', n.id, n.title)}
+      <article class="need-card" data-cat="${esc(n.category || 'news')}" style="--cat-color:${cat.color}">
+        <div class="need-card__head"><h3 class="need-card__title">${esc(n.title)}</h3></div>
+        <div class="need-card__body" style="padding-inline-end:14px">
+          <div class="need-card__badge-row">
+            <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
+          </div>
+          ${(n.description || '').trim() ? `<p class="need-card__desc" style="-webkit-line-clamp:unset">${esc(n.description.trim())}</p>` : ''}
+          <div class="need-card__meta">
+            ${n.location ? `<span>${icon('pin')} ${esc(n.location)}</span>` : ''}
+            <span>${icon('clock')} ${when(n.created_at)}</span>
+          </div>
+          <div class="detail-actions">
+            ${shareBtn('need/' + n.id, n.title)}
+            ${bookmarkBtn('need', n.id, n.title)}
+          </div>
         </div>
       </article>
       <div class="need-answers">
@@ -1046,7 +1051,7 @@
       <div class="xp-head" style="--xc:${cat.color};--xc-bg:${cat.color}14">
         <span class="xp-ava" style="--ac:${cat.color}">${ava}</span>
         <div style="flex:1;min-width:0">
-          <div class="xp-name">${esc(ch.name || '')}${top ? ' <span class="xp-top">برترین</span>' : ''}</div>
+          <div class="xp-name">${esc(ch.name || '')}${top ? ` <span class="xp-top">${icon('star')} برترین تعامل</span>` : ''}</div>
           <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}${views ? ` <span class="xp-views">${icon('eye')} ${faDigits(fmtMembers(views))} بازدید</span>` : ''}</div>
         </div>
         <span class="biz-card__cat" style="color:${cat.color};background:${cat.color}1A">${icon(cat.icon)} ${cat.label}</span>
@@ -1056,7 +1061,7 @@
       <div class="xp-actions">
         <button class="xp-act ${liked ? 'on like' : 'like'}" data-act="like" data-xpid="${r.id}">${icon('heart')} <span>${faDigits(fmtMembers(st.likes || 0))}</span></button>
         <button class="xp-act ${saved ? 'on save' : 'save'}" data-act="save" data-xpid="${r.id}">${icon('bookmark')} <span>${faDigits(fmtMembers(st.saves || 0))}</span></button>
-        ${link ? `<a class="xp-go" href="${esc(link)}" target="_blank" rel="noopener">مشاهده در ایتا</a>` : ''}
+        ${link ? `<a class="xp-go" href="${esc(link)}" target="_blank" rel="noopener noreferrer">مشاهده در ایتا</a>` : ''}
       </div>
     </article>`;
   }
@@ -1103,11 +1108,22 @@
     } else {
       rows = xpCache.filter((r) => r.channels && r.channels.category === xpCat);
     }
-    list.innerHTML = rows.length
+    list.innerHTML = (xpCat === 'all' && rows.length
+      ? `<div class="xp-hint">${icon('star')} پست‌های نشان‌دارِ «برترین تعامل» بر اساس تعامل واقعی کاربران (بازدید، لایک، ذخیره) صدرنشین می‌شوند — هر کانالی با هر تعداد فالوور شانس دیده‌شدن دارد.</div>`
+      : '')
+      + (rows.length
       ? rows.map((r) => xpCard(r, xpCat === 'all' && rows.indexOf(r) < 5 && xpScore(xpStats[r.id]) > 0)).join('')
-      : '<div class="xp-empty">هنوز پستی جمع‌آوری نشده. جمع‌آوری خودکار هر ۶ ساعت انجام می‌شود.</div>';
+      : '<div class="xp-empty">هنوز پستی جمع‌آوری نشده. جمع‌آوری خودکار هر ۶ ساعت انجام می‌شود.</div>');
     watchXpScroll();
   }
+
+  // بازگشت از ایتا: اگر صفحه از حافظهٔ مرورگر احیا شد، اکسپلور تازه‌سازی می‌شود (شمارنده‌ها از دیتابیس می‌آیند)
+  // و یک تکانهٔ رندر برای رفع قفل‌شدن نمایش بعد از بازگشت.
+  window.addEventListener('pageshow', (e) => {
+    document.body.style.transform = 'translateZ(0)';
+    requestAnimationFrame(() => { document.body.style.transform = ''; });
+    if (e.persisted && xpCache) { xpCache = null; renderExplore(); }
+  });
 
   // بازدیدِ اسکرول: وقتی کارت حدود نصف صفحه دیده شد، در هر بازهٔ کاری یک‌بار شمرده می‌شود
   let xpObserver = null;
@@ -1137,7 +1153,9 @@
       await fetch(`${CFG.API_URL}/post_stats?on_conflict=post_id`, {
         method: 'POST',
         headers: { ...HEADERS, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
-        body: JSON.stringify([{ post_id: pid, [field]: cur }]),
+      // نکتهٔ مهم: merge-duplicates کل ردیف را جایگزین می‌کند؛ پس هر چهار فیلد باید نوشته شود
+      // وگرنه هر bump، بقیهٔ شمارنده‌ها (بازدید/لایک/ذخیره) را صفر می‌کرد (باگ صفرشدن بعد از بازگشت از ایتا).
+      body: JSON.stringify([{ post_id: pid, views: st.views || 0, taps: st.taps || 0, likes: st.likes || 0, saves: st.saves || 0 }]),
       });
     } catch (e) {}
     // به‌روزرسانی زندهٔ نمایش
@@ -1163,8 +1181,9 @@
     if (set.has(pid)) { set.delete(pid); bumpXpStat(pid, field, -1); }
     else { set.add(pid); bumpXpStat(pid, field, 1); }
     xpPersist();
-    const btn = document.querySelector(`.xp-card[data-xpid="${pid}"] .xp-act[data-act="${act}"]`);
-    if (btn) btn.classList.toggle('on', set.has(pid));
+    // جایگاه‌گیری زنده: با تغییر تعامل، رتبهٔ ۵تایی برترین‌ها همان لحظه به‌روز می‌شود (با حفظ محل اسکرول)
+    const y = window.scrollY;
+    renderExplore().then(() => window.scrollTo(0, y));
   }
 
   document.addEventListener('click', (e) => {
@@ -1295,11 +1314,11 @@
         $('#myNeedsBox').innerHTML = (rows || []).length
           ? rows.map((n) => `
               <a class="need-card" data-cat="${esc(n.category || 'news')}" href="#need/${n.id}" style="display:block;text-decoration:none;color:inherit">
-                <div class="need-card__top">
-                  <h3 class="need-card__title">${esc(n.title)}</h3>
-                  ${badge(n.status)}
+                <div class="need-card__head"><h3 class="need-card__title">${esc(n.title)}</h3></div>
+                <div class="need-card__body">
+                  <div class="need-card__badge-row">${badge(n.status)}</div>
+                  <div class="need-card__meta"><span>${icon('clock')} ${when(n.created_at)}</span></div>
                 </div>
-                <div class="need-card__meta"><span>${icon('clock')} ${when(n.created_at)}</span></div>
               </a>`).join('')
           : '<div class="empty">هنوز نیازی نساخته‌ای؛ از تب «نیازها» اولین نیازت را ثبت کن</div>';
       } catch (e) {

@@ -15,6 +15,7 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { overflow-x: hidden; } /* هیچ صفحه‌ای اسکرول افقی نمی‌گیرد — عین ویترینم */
+  button, input, select, textarea { font-family: inherit; } /* دکمه‌ها وزیرمتن بمانند (عدد لایک/ذخیره فونت سیستم نمی‌گیرد) */
   body {
     font-family: Vazirmatn, sans-serif;
     background: linear-gradient(180deg, #F8F5FA 0%, #FAF9FB 40%, #FFFFFF 100%);
@@ -182,7 +183,10 @@
   .xp-act svg { width: 13px; height: 13px; }
   .xp-act.like.on { color: #E11D48; border-color: #FCC9D4; background: #FFF1F4; }
   .xp-act.save.on { color: #B45309; border-color: #FDE1B0; background: #FFF8EC; }
-  .xp-top { display: inline-block; font-size: 10px; font-weight: 800; color: #B45309; background: #FEF3C7; border-radius: 999px; padding: 1px 7px; margin-inline-start: 4px; vertical-align: 1px; }
+  .xp-top { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; color: #B45309; background: #FEF3C7; border-radius: 999px; padding: 1px 7px; margin-inline-start: 4px; vertical-align: 1px; }
+  .xp-top svg { width: 11px; height: 11px; }
+  .xp-hint { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); background: var(--card); border: 1px dashed var(--line); border-radius: 10px; padding: 7px 10px; margin-bottom: 10px; line-height: 1.8; }
+  .xp-hint svg { width: 13px; height: 13px; flex: none; color: #B45309; }
   .xp-empty { text-align: center; color: var(--muted); padding: 28px 10px; font-size: 13px; }
   /* آیکون کارت در نمای جزئیات کسب‌وکار (همچنان به‌کار می‌رود) */
   .biz-icon { font-size: 24px; width: 40px; height: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
@@ -203,12 +207,18 @@
   /* بنر بنفش بازار نیاز (طرح مرجع): گرادیان بنفش، تصویرسازی، دکمهٔ سفید */
   .need-card {
     position: relative; overflow: hidden; color: var(--ink);
+    /* Card Body: هیوی روشن و پاستلی */
     background: linear-gradient(135deg, #EDE7F6, #F3E5F5);
-    /* رنگ دسته‌ای: ته‌رنگ ملایم از رنگ دسته + نوار رنگی لبهٔ راست (با پشتیبانِ بنفش برای مرورگرهای قدیمی) */
-    background: linear-gradient(135deg, color-mix(in srgb, var(--cat-color, #7C3AED) 14%, #fff), color-mix(in srgb, var(--cat-color, #7C3AED) 6%, #fff));
-    border: 0; border-radius: 20px; padding: 14px; margin-bottom: 10px;
-    padding-inline-end: 84px; /* جا برای تصویرسازی سمت چپ */
+    background: linear-gradient(135deg, color-mix(in srgb, var(--cat-color, #7C3AED) 13%, #fff), color-mix(in srgb, var(--cat-color, #7C3AED) 6%, #fff));
+    border: 0; border-radius: 20px; padding: 0; margin-bottom: 10px;
   }
+  /* Card Header: نوار تمام‌عرض، همان هیو اما پررنگ‌تر/تیره‌تر — خود نوار کانتینر عنوان است */
+  .need-card__head { width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--cat-color, #7C3AED) 30%, #fff); padding: 9px 10px; }
+  .need-card__title { font-size: 13.5px; font-weight: 800; margin: 0; text-align: right; color: color-mix(in srgb, var(--cat-color, #7C3AED) 55%, #000); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Card Body: بج، توضیح، متا، وضعیت، دکمه و تصویرسازی */
+  .need-card__body { padding: 10px 14px 12px; padding-inline-end: 84px; position: relative; }
+  .need-card__badge-row { display: flex; justify-content: flex-end; margin-bottom: 6px; } /* بج دسته در گوشهٔ چپ */
+  .need-card__cat { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; flex-shrink: 0; }
   .need-card__art {
     position: absolute; bottom: 10px; inset-inline-end: 10px; width: 62px; height: 62px;
     opacity: .95; pointer-events: none;
@@ -219,10 +229,6 @@
   .need-card[data-cat="entertainment"] { --cat-color: #8B5CF6; }
   .need-card[data-cat="news"]          { --cat-color: #6B7280; }
   .need-card[data-cat="local"]         { --cat-color: #0F766E; }
-  .need-card__top { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; position: relative; }
-  /* عنوان تک‌خطی با سه‌نقطه، در باکس پررنگ‌تر از زمینهٔ کارت */
-  .need-card__title { font-size: 13.5px; font-weight: 800; margin: 0; color: #1E293B; background: color-mix(in srgb, var(--cat-color, #7C3AED) 16%, #fff); border: 1px solid color-mix(in srgb, var(--cat-color, #7C3AED) 28%, #fff); border-radius: 10px; padding: 6px 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .need-card__cat { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; flex-shrink: 0; }
   .need-card__desc { font-size: 12px; color: #64748B; margin-top: 4px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; position: relative; }
   .need-card__meta { font-size: 12px; color: #64748B; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; position: relative; }
   .need-card__meta span { display: inline-flex; align-items: center; gap: 3px; }
@@ -974,6 +980,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>
