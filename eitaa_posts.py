@@ -32,6 +32,34 @@ TEXT_MAX = 1200  # متن پست کوتاه می‌شود تا ردیف‌ها �
 
 PUBLIC_RE = re.compile(r"^https://eitaa\.com/([A-Za-z0-9_]{3,64})/?$")
 BG_URL_RE = re.compile(r"url\(['\"]?([^'\")]+)")
+FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+
+
+def parse_views(txt):
+    """«1.2K» / «847» / «۳ هزار» → عدد؛ ناموفق = ۰"""
+    if not txt:
+        return 0
+    t = txt.strip().replace(",", "").replace("،", "").translate(FA_DIGITS)
+    m = re.match(r"^([\d.]+)\s*([KkMm])?(?:\s*هزار)?", t)
+    if not m:
+        return 0
+    n = float(m.group(1))
+    suf = (m.group(2) or "").lower()
+    if suf == "k" or "هزار" in t:
+        n *= 1000
+    elif suf == "m":
+        n *= 1000000
+    return int(n)
+
+
+def abs_media(url):
+    """آدرس تصویر صفحهٔ ویجت نسبی است؛ برای نمایش در سایت ما مطلق می‌شود."""
+    if not url:
+        return None
+    url = url.strip()
+    if url.startswith("/"):
+        return "https://eitaa.com" + url
+    return url
 
 
 def fetch(url, tries=3):
@@ -51,7 +79,8 @@ def fetch(url, tries=3):
 
 
 def parse_posts(html, channel_id):
-    """پارس پست‌های صفحهٔ عمومی کانال — سلکتورها از الگوی etme_widget_message."""
+    """پارس پست‌های صفحهٔ عمومی کانال — سلکتورها از الگوی etme_widget_message.
+    پست‌های استیکر/ویدیو/بی‌متن و پستِ بدون شناسه کنار گذاشته می‌شوند."""
     soup = BeautifulSoup(html, "html.parser")
     rows, seen = [], set()
     for node in soup.select("div.etme_widget_message"):
@@ -64,15 +93,30 @@ def parse_posts(html, channel_id):
             continue
         seen.add(pid)
 
+        # استیکر / ویدیو / ویس: محتوای قابل نمایش در اکسپلور ندارند
+        if node.select_one(
+            ".etme_widget_message_sticker, .etme_widget_message_video, "
+            ".etme_widget_message_round_video, .etme_widget_message_voice, "
+            ".etme_widget_message_video_player"
+        ):
+            continue
+
         t = node.select_one(".etme_widget_message_text")
         text = t.get_text(" ", strip=True)[:TEXT_MAX] if t else None
+        if not text:
+            continue  # پستِ فقط-استیکر/فقط-عکس بدون کپشن وارد اکسپلور نمی‌شود
 
         media = None
         ph = node.select_one(".etme_widget_message_photo_wrap") or node.select_one(".etme_widget_message_photo")
         if ph:
             mm = BG_URL_RE.search(ph.get("style") or "")
             if mm:
-                media = mm.group(1)
+                media = abs_media(mm.group(1))
+
+        views = parse_views(
+            node.select_one(".etme_widget_message_views").get_text(strip=True)
+            if node.select_one(".etme_widget_message_views") else ""
+        )
 
         posted = None
         tm = node.select_one("time[datetime]")
@@ -85,6 +129,7 @@ def parse_posts(html, channel_id):
             "text": text,
             "media_url": media,
             "has_media": bool(media),
+            "views": views,
             "posted_at": posted,
         })
     return rows
@@ -102,6 +147,16 @@ def upsert(rows):
     )
     r.raise_for_status()
     return len(rows)
+
+
+def prune_channel(cid, keep_ids):
+    """حذف پست‌های قبلی کانال که در ۳ پست پربازدید فعلی نیستند — اکسپلور همیشه تازه می‌ماند."""
+    if keep_ids:
+        keep = ",".join(f"eitaa_id.neq.{i}" for i in keep_ids)
+        params = {"channel_id": f"eq.{cid}", "or": f"({keep})"}
+    else:
+        params = {"channel_id": f"eq.{cid}"}
+    requests.delete(f"{REST}/channel_posts", params=params, headers=HDRS, timeout=30)
 
 
 def main():
@@ -129,10 +184,13 @@ def main():
             failed += 1
             continue
         try:
-            rows = parse_posts(html, cid)
+            parsed = parse_posts(html, cid)
+            # از ۲۰ پست آخر هر کانال فقط ۳ پست پربازدید وارد اکسپلور می‌شود
+            rows = sorted(parsed, key=lambda r: r["views"], reverse=True)[:3]
             upsert(rows)
+            prune_channel(cid, [r["eitaa_id"] for r in rows])
             total += len(rows)
-            print(f"  ✅ @{user}: {len(rows)} پست")
+            print(f"  ✅ @{user}: {len(rows)} پست پربازدید (از {len(parsed)} پستِ متنی)")
         except Exception as e:  # noqa: BLE001
             failed += 1
             print(f"  ⚠️ @{user}: {str(e)[:120]}")

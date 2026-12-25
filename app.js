@@ -1027,7 +1027,7 @@
         <span class="xp-ava" style="--ac:${cat.color}">${ava}</span>
         <div style="flex:1;min-width:0">
           <div class="xp-name">${esc(ch.name || '')}</div>
-          <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}</div>
+          <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}${r.views ? ` · <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:11px;height:11px"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg> ${faDigits(fmtMembers(r.views))} بازدید` : ''}</div>
         </div>
         <span class="biz-card__cat" style="color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
       </div>
@@ -1051,7 +1051,7 @@
     if (!xpCache) {
       list.innerHTML = '<div class="xp-empty">در حال بارگذاری…</div>';
       try {
-        const res = await rest('channel_posts?select=id,text,media_url,posted_at,eitaa_id,channels!inner(id,name,link,avatar_url,avatar_char,category)&order=posted_at.desc.nullslast,id.desc&limit=60');
+        const res = await rest('channel_posts?select=id,text,media_url,posted_at,eitaa_id,views,channels!inner(id,name,link,avatar_url,avatar_char,category)&order=posted_at.desc.nullslast,id.desc&limit=60');
         xpCache = Array.isArray(res) ? res : [];
       } catch (e) { xpCache = []; }
     }
