@@ -131,7 +131,9 @@ def main():
                 continue
             have_t.add(t)
             nrow = {k: n.get(k) for k in ("title", "description", "category", "location", "status", "created_at")}
-            nrow["status"] = "open"
+            # سیاست RLS جدول needs فقط status='pending' را می‌پذیرد (از ۱۴۰۵/۱۰/۰۱)؛
+            # نیازهای همگام‌شده مثل ثبت کاربر به صف تأیید پنل می‌روند.
+            nrow["status"] = "pending"
             nrows.append(nrow)
         print(f"→ {len(nrows)} نیاز تازه برای ثبت", flush=True)
         if nrows:

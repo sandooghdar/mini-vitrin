@@ -80,10 +80,14 @@ def fetch(url, tries=3):
 
 def parse_posts(html, channel_id):
     """پارس پست‌های صفحهٔ عمومی کانال — سلکتورها از الگوی etme_widget_message.
-    پست‌های استیکر/ویدیو/بی‌متن و پستِ بدون شناسه کنار گذاشته می‌شوند."""
+    پست‌های استیکر/ویدیو/بی‌متن و پستِ بدون شناسه کنار گذاشته می‌شوند؛
+    یک خط تشخیصی چاپ می‌کند که از هر مرحله چند پیام مانده."""
     soup = BeautifulSoup(html, "html.parser")
+    nodes = soup.select("div.etme_widget_message")
     rows, seen = [], set()
-    for node in soup.select("div.etme_widget_message"):
+    n_media_skip = 0
+    n_notext = 0
+    for node in nodes:
         dp = node.get("data-post") or ""
         m = re.search(r"/(\d+)$", dp)
         if not m:
@@ -99,11 +103,13 @@ def parse_posts(html, channel_id):
             ".etme_widget_message_round_video, .etme_widget_message_voice, "
             ".etme_widget_message_video_player"
         ):
+            n_media_skip += 1
             continue
 
         t = node.select_one(".etme_widget_message_text")
         text = t.get_text(" ", strip=True)[:TEXT_MAX] if t else None
         if not text:
+            n_notext += 1
             continue  # پستِ فقط-استیکر/فقط-عکس بدون کپشن وارد اکسپلور نمی‌شود
 
         media = None
@@ -132,6 +138,11 @@ def parse_posts(html, channel_id):
             "views": views,
             "posted_at": posted,
         })
+    print(f"    [پارس] {len(nodes)} پیام در صفحه → {len(rows)} پستِ متنیِ قابل نمایش"
+          f" (استیکر/ویدیو: {n_media_skip}، بی‌متن: {n_notext})")
+    if not nodes:
+        title = soup.title.get_text(strip=True) if soup.title else "بدون عنوان"
+        print(f"    [پارس] ⚠️ صفحه پیامی نداشت — عنوان صفحه: {title[:80]}")
     return rows
 
 
@@ -175,6 +186,8 @@ def main():
         if m:  # فقط کانال‌های عمومی؛ joinchat صفحهٔ پست ندارد
             targets.append((c["id"], m.group(1)))
     print(f"کانال‌های عمومی: {len(targets)} از {len(chans)} کانال تأییدشده")
+    for cid, user in targets:
+        print(f"  → کانال {cid}: @{user}")
 
     total = 0
     failed = 0
@@ -197,8 +210,8 @@ def main():
         time.sleep(SLEEP_S)
 
     print(f"پایان — {total} ردیف ارسال شد، {failed} کانال ناموفق")
-    # شکست کامل (هیچ کانالی خوانده نشد) را گزارش کن تا اکشن زرد شود و دیده بماند
-    if targets and total == 0 and failed == len(targets[:MAX_PER_RUN]):
+    # هیچ‌اقدامِ خاموش ممنوع: اگر هیچ ردیفی ثبت نشد، اکشن قرمز شود تا لاگ دیده شود
+    if targets and total == 0:
         sys.exit(1)
 
 
