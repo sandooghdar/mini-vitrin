@@ -205,6 +205,39 @@
   }
 
   let cache = null; // کش فهرست‌ها: هر «تازه‌سازی» فقط یک فراخوانی، جابه‌جایی تب رایگان
+  // ── به‌روزرسانی محلی کش بعد از هر اکشن (صرفه‌جویی اینوکیشن) ──
+  // قبلاً بعد از هر عملیات load(true) می‌خورد = ۲ اینوکیشن برای هر کار.
+  // حالا نتیجه روی همان کش اعمال می‌شود و رندر از کش است: هر عملیات فقط ۱ اینوکیشن.
+  function applySub(id, status) {
+    const arr = cache.submissions || [];
+    const r = arr.find((x) => Number(x.id) === id);
+    if (!r) return;
+    r.status = status; r.reviewed_at = new Date().toISOString();
+    if (status === 'approved') {
+      const isBiz = r.kind === 'business';
+      const key = isBiz ? 'businesses' : 'channels';
+      const dst = cache[key] || (cache[key] = []);
+      if (!dst.some((x) => x.link === r.link)) {
+        // ردیف نمایشیِ موقت با شناسهٔ منفی؛ «تازه‌سازی» دادهٔ واقعی را می‌آورد
+        dst.unshift(isBiz
+          ? { id: -Date.now(), name: r.name, text: r.description || '', icon: 'store', link: r.link, category: r.category || null, status: 'approved' }
+          : { id: -Date.now(), name: r.name, kind: r.kind || 'channel', category: r.category || 'local', link: r.link, description: r.description, avatar_char: String(r.name || 'ک').slice(0, 1), status: 'approved', votes: 0 });
+      }
+    }
+  }
+  function applyStatus(key, id, status) {
+    const r = (cache[key] || []).find((x) => Number(x.id) === id);
+    if (r) r.status = status;
+  }
+  function applyEdit(key, id, fields) {
+    const r = (cache[key] || []).find((x) => Number(x.id) === id);
+    if (r) Object.assign(r, fields);
+  }
+  function applyDel(key, id) {
+    const arr = cache[key] || [];
+    const i = arr.findIndex((x) => Number(x.id) === id);
+    if (i > -1) arr.splice(i, 1);
+  }
   async function fetchAll() {
     // مسیر کم‌مصرف: یک فراخوانی برای همهٔ فهرست‌ها؛ اگر تابع مستقر هنوز اکشن load را
     // ندارد، به فراخوانی‌های قدیمی برمی‌گردد (تا استقرار نسخهٔ تازه پنل نمی‌شکند)
@@ -272,22 +305,27 @@
           days: Number($('#adDays').value) || null,
         });
         toast('سفارش ثبت شد');
-        load(true);
+        // ردیف نمایشی موقت؛ «تازه‌سازی» دادهٔ واقعی را می‌آورد
+        cache.ads = cache.ads || [];
+        cache.ads.unshift({ id: -Date.now(), title: $('#adTitle').value.trim(), contact: $('#adContact').value.trim() || null, text: $('#adText').value.trim() || null, price: Number($('#adPrice').value) || null, days: Number($('#adDays').value) || null, status: 'pending' });
+        load(false);
       } catch (err) { errBox(err.message); addBtn.disabled = false; }
       return;
     }
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     const act = b.dataset.act, id = Number(b.dataset.id);
+    // ردیف‌های نمایشیِ موقت (شناسهٔ منفی) هنوز در دیتابیس نیستند
+    if (id < 0) { errBox('این ردیف هنوز در دیتابیس ثبت نشده؛ «تازه‌سازی» را بزنید'); return; }
     b.disabled = true;
     try {
-      if (act === 'approve') await api('setSubmissionStatus', { id, status: 'approved' });
-      if (act === 'reject') await api('setSubmissionStatus', { id, status: 'rejected' });
-      if (act === 'close') await api('setSubmissionStatus', { id, status: 'closed' });
-      if (act === 'chToggle') await api('setChannelStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
-      if (act === 'needToggle') await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' });
-      if (act === 'bizToggle') await api('setBusinessStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' });
-      if (act === 'bizSync') await api('syncBusinessRows'); // نتیجه با رفرش خودکارِ بعد از اکشن دیده می‌شود
+      if (act === 'approve') { await api('setSubmissionStatus', { id, status: 'approved' }); applySub(id, 'approved'); }
+      if (act === 'reject') { await api('setSubmissionStatus', { id, status: 'rejected' }); applySub(id, 'rejected'); }
+      if (act === 'close') { await api('setSubmissionStatus', { id, status: 'closed' }); applySub(id, 'closed'); }
+      if (act === 'chToggle') { await api('setChannelStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' }); applyStatus('channels', id, b.dataset.st === 'approved' ? 'hidden' : 'approved'); }
+      if (act === 'needToggle') { await api('setNeedStatus', { id, status: b.dataset.st === 'open' ? 'closed' : 'open' }); applyStatus('needs', id, b.dataset.st === 'open' ? 'closed' : 'open'); }
+      if (act === 'bizToggle') { await api('setBusinessStatus', { id, status: b.dataset.st === 'approved' ? 'hidden' : 'approved' }); applyStatus('businesses', id, b.dataset.st === 'approved' ? 'hidden' : 'approved'); }
+      if (act === 'bizSync') { await api('syncBusinessRows'); await load(true); return; } // نتیجه با رفرش خودکارِ بعد از اکشن دیده می‌شود
       if (act === 'edit') {
         const key = { channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads' }[b.dataset.table];
         const r = ((cache || {})[key] || []).find((x) => Number(x.id) === id);
@@ -299,16 +337,19 @@
         if (nn === null) { b.disabled = false; return; }
         const tt = prompt('توضیح تازه (خالی یعنی پاک شدن):', r[textKey] || '');
         if (tt === null) { b.disabled = false; return; }
-        await api('editRow', { table: b.dataset.table, id, fields: { [nameKey]: nn.trim(), [textKey]: tt.trim() } });
+        const fields = { [nameKey]: nn.trim(), [textKey]: tt.trim() };
+        await api('editRow', { table: b.dataset.table, id, fields });
+        applyEdit(key, id, fields);
       }
       if (act === 'del') {
         if (!confirm('این ردیف برای همیشه حذف شود؟')) { b.disabled = false; return; }
         await api('deleteRow', { table: b.dataset.table, id });
+        applyDel({ channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads' }[b.dataset.table], id);
       }
-      if (act === 'adActivate') await api('setAdStatus', { id, status: 'active' });
-      if (act === 'adDone') await api('setAdStatus', { id, status: 'done' });
+      if (act === 'adActivate') { await api('setAdStatus', { id, status: 'active' }); applyStatus('ads', id, 'active'); }
+      if (act === 'adDone') { await api('setAdStatus', { id, status: 'done' }); applyStatus('ads', id, 'done'); }
       toast('انجام شد');
-      load(true); // بعد از هر تغییر، فهرست تازه می‌شود (یک فراخوانی)
+      load(false); // رندر از کش: صفر فراخوانی اضافه (هر عملیات فقط ۱ اینوکیشن)
     } catch (err) { errBox(err.message); b.disabled = false; }
   });
 
