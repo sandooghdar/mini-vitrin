@@ -23,6 +23,8 @@
     pin:           '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
     clock:         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
     eye:           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
+    heart:         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.3.9 4.3 2.4 1-1.5 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2Z"/></svg>',
+    bookmark:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4.5L6 21V4Z"/></svg>',
     chat:          '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
     user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
@@ -717,11 +719,9 @@
     const cnt = (state.answerCounts || {})[n.id] || 0;
     const answersBadge = cnt > 0
       ? `<span class="need-card__answers has">${icon('chat')} ${faDigits(cnt)} پاسخ</span>`
-      : '<span class="need-card__answers">هنوز پاسخی نیست</span>';
+      : '<span class="need-card__answers none">پاسخ نیومده</span>';
     return `
       <article class="need-card" data-cat="${esc(n.category || 'news')}" style="--cat-color:${cat.color}">
-        <svg class="need-card__leaf need-card__leaf--s" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 32 C2 18 12 8 30 4 C28 20 18 30 2 32 Z" fill="#86EFAC" opacity=".7"/></svg>
-        <svg class="need-card__leaf need-card__leaf--e" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 32 C2 18 12 8 30 4 C28 20 18 30 2 32 Z" fill="#86EFAC" opacity=".7"/></svg>
         <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="14" y="12" width="30" height="44" rx="4"/>
           <rect x="22" y="7" width="14" height="9" rx="3" fill="#C4B5FD" stroke="none"/>
@@ -998,8 +998,22 @@
 
   // ── اکسپلور پست‌ها: خواندن REST مستقیم از channel_posts (رایگان، صفر اینوکیشن) ──
   let xpCache = null;
-  let xpViews = {}; // بازدید مینی‌ویترینی هر پست (post_id → views)
+  let xpStats = {}; // آمار تعامل هر پست (post_id → {views,taps,likes,saves})
   let xpCat = 'all';
+  // وزن نمرهٔ تعامل: بازدید اسکرول ۱، تپ «مشاهده در ایتا» ۲، لایک ۴، ذخیره ۶
+  const XP_W = { views: 1, taps: 2, likes: 4, saves: 6 };
+  const xpScore = (s) => (s ? (s.views || 0) * XP_W.views + (s.taps || 0) * XP_W.taps + (s.likes || 0) * XP_W.likes + (s.saves || 0) * XP_W.saves : 0);
+  // لایک/ذخیرهٔ هر دستگاه در localStorage؛ پست‌های دیده‌شده در اسکرول در sessionStorage (هر بازهٔ کاری یک‌بار)
+  let xpLiked = new Set(JSON.parse(localStorage.getItem('xpLiked') || '[]'));
+  let xpSaved = new Set(JSON.parse(localStorage.getItem('xpSaved') || '[]'));
+  let xpSeen = new Set(JSON.parse(sessionStorage.getItem('xpSeen') || '[]'));
+  const xpPersist = () => {
+    try {
+      localStorage.setItem('xpLiked', JSON.stringify([...xpLiked]));
+      localStorage.setItem('xpSaved', JSON.stringify([...xpSaved]));
+      sessionStorage.setItem('xpSeen', JSON.stringify([...xpSeen]));
+    } catch (e) {}
+  };
 
   function xpTime(iso) {
     try {
@@ -1013,7 +1027,7 @@
     } catch (e) { return 'زمان نامشخص'; }
   }
 
-  function xpCard(r) {
+  function xpCard(r, top) {
     const ch = r.channels || {};
     const cat = CFG.CATEGORIES[ch.category] || CFG.CATEGORIES.local;
     const ava = ch.avatar_url
@@ -1024,19 +1038,26 @@
     const link = (ch.link && r.eitaa_id && !String(ch.link).includes('joinchat'))
       ? String(ch.link).replace(/\/$/, '') + '/' + r.eitaa_id
       : ch.link;
-    const views = xpViews[r.id] || 0;
+    const st = xpStats[r.id] || {};
+    const views = (st.views || 0) + (st.taps || 0);
+    const liked = xpLiked.has(r.id);
+    const saved = xpSaved.has(r.id);
     return `<article class="xp-card" data-xpid="${r.id}">
       <div class="xp-head" style="--xc:${cat.color};--xc-bg:${cat.color}14">
         <span class="xp-ava" style="--ac:${cat.color}">${ava}</span>
         <div style="flex:1;min-width:0">
-          <div class="xp-name">${esc(ch.name || '')}</div>
+          <div class="xp-name">${esc(ch.name || '')}${top ? ' <span class="xp-top">برترین</span>' : ''}</div>
           <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}${views ? ` <span class="xp-views">${icon('eye')} ${faDigits(fmtMembers(views))} بازدید</span>` : ''}</div>
         </div>
         <span class="biz-card__cat" style="color:${cat.color};background:${cat.color}1A">${icon(cat.icon)} ${cat.label}</span>
       </div>
       ${text ? `<div class="xp-text is-clamped">${esc(text)}</div>` : ''}
       ${media}
-      ${link ? `<a class="xp-go" href="${esc(link)}" target="_blank" rel="noopener">مشاهده در ایتا</a>` : ''}
+      <div class="xp-actions">
+        <button class="xp-act ${liked ? 'on like' : 'like'}" data-act="like" data-xpid="${r.id}">${icon('heart')} <span>${faDigits(fmtMembers(st.likes || 0))}</span></button>
+        <button class="xp-act ${saved ? 'on save' : 'save'}" data-act="save" data-xpid="${r.id}">${icon('bookmark')} <span>${faDigits(fmtMembers(st.saves || 0))}</span></button>
+        ${link ? `<a class="xp-go" href="${esc(link)}" target="_blank" rel="noopener">مشاهده در ایتا</a>` : ''}
+      </div>
     </article>`;
   }
 
@@ -1061,45 +1082,98 @@
     if (!xpCache) {
       list.innerHTML = '<div class="xp-empty">در حال بارگذاری…</div>';
       try {
-        const res = await rest('channel_posts?select=id,text,media_url,posted_at,eitaa_id,views,channels!inner(id,name,link,avatar_url,avatar_char,category)&order=posted_at.desc.nullslast,id.desc&limit=60');
+        const res = await rest('channel_posts?select=id,text,media_url,posted_at,eitaa_id,channels!inner(id,name,link,avatar_url,avatar_char,category)&order=posted_at.desc.nullslast,id.desc&limit=60');
         xpCache = Array.isArray(res) ? res : [];
       } catch (e) { xpCache = []; }
-      // بازدید مینی‌ویترینی کاربران (جدول post_views) — بازدید ایتا نمایش داده نمی‌شود
+      // آمار تعامل مینی‌ویترینی (جدول post_stats) — بازدید ایتا نمایش داده نمی‌شود
       if (xpCache.length) {
         try {
-          const vs = await rest(`post_views?select=post_id,views&post_id=in.(${xpCache.map((r) => r.id).join(',')})`);
-          (Array.isArray(vs) ? vs : []).forEach((v) => { xpViews[v.post_id] = v.views || 0; });
+          const vs = await rest(`post_stats?select=post_id,views,taps,likes,saves&post_id=in.(${xpCache.map((r) => r.id).join(',')})`);
+          (Array.isArray(vs) ? vs : []).forEach((v) => { xpStats[v.post_id] = v; });
         } catch (e) {}
       }
     }
     renderXpChips();
-    const rows = xpCat === 'all' ? xpCache : xpCache.filter((r) => r.channels && r.channels.category === xpCat);
+    let rows;
+    if (xpCat === 'all') {
+      // جایگاه ۱ تا ۵: پنج پستِ برتر از نظر نمرهٔ تعامل (بازدید+تپ+لایک+ذخیره) — هر کانالی شانس دیده‌شدن دارد
+      const ranked = xpCache.map((r) => ({ r, s: xpScore(xpStats[r.id]) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 5).map((x) => x.r);
+      const topIds = new Set(ranked.map((r) => r.id));
+      rows = [...ranked, ...xpCache.filter((r) => !topIds.has(r.id))];
+    } else {
+      rows = xpCache.filter((r) => r.channels && r.channels.category === xpCat);
+    }
     list.innerHTML = rows.length
-      ? rows.map(xpCard).join('')
+      ? rows.map((r) => xpCard(r, xpCat === 'all' && rows.indexOf(r) < 5 && xpScore(xpStats[r.id]) > 0)).join('')
       : '<div class="xp-empty">هنوز پستی جمع‌آوری نشده. جمع‌آوری خودکار هر ۶ ساعت انجام می‌شود.</div>';
+    watchXpScroll();
   }
 
-  // شمارش بازدید مینی‌ویترینی: با لمس «مشاهده در ایتا» — upsert صفر-اینوکیشن با anon
-  async function bumpXpViews(pid) {
-    if (!pid) return;
-    const cur = (xpViews[pid] || 0) + 1;
-    xpViews[pid] = cur;
+  // بازدیدِ اسکرول: وقتی کارت حدود نصف صفحه دیده شد، در هر بازهٔ کاری یک‌بار شمرده می‌شود
+  let xpObserver = null;
+  function watchXpScroll() {
+    if (xpObserver) xpObserver.disconnect();
+    if (!('IntersectionObserver' in window)) return;
+    xpObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const pid = Number(en.target.dataset.xpid);
+        xpObserver.unobserve(en.target);
+        if (pid && !xpSeen.has(pid)) { xpSeen.add(pid); xpPersist(); bumpXpStat(pid, 'views'); }
+      });
+    }, { threshold: 0.5 });
+    document.querySelectorAll('.xp-card').forEach((c) => xpObserver.observe(c));
+  }
+
+  // upsert صفر-اینوکیشن با anon روی post_stats؛ delta برای لایک/ذخیره می‌تواند منفی باشد
+  async function bumpXpStat(pid, field, delta) {
+    if (!pid || !XP_W[field]) return;
+    const d = delta === -1 ? -1 : 1;
+    const st = xpStats[pid] || {};
+    const cur = Math.max(0, (st[field] || 0) + d);
+    st[field] = cur;
+    xpStats[pid] = st;
     try {
-      await fetch(`${CFG.API_URL}/post_views?on_conflict=post_id`, {
+      await fetch(`${CFG.API_URL}/post_stats?on_conflict=post_id`, {
         method: 'POST',
         headers: { ...HEADERS, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
-        body: JSON.stringify([{ post_id: pid, views: cur }]),
+        body: JSON.stringify([{ post_id: pid, [field]: cur }]),
       });
-      const span = document.querySelector(`.xp-card[data-xpid="${pid}"] .xp-views`);
-      if (span) span.innerHTML = `${icon('eye')} ${faDigits(fmtMembers(cur))} بازدید`;
     } catch (e) {}
+    // به‌روزرسانی زندهٔ نمایش
+    const card = document.querySelector(`.xp-card[data-xpid="${pid}"]`);
+    if (!card) return;
+    if (field === 'views' || field === 'taps') {
+      const span = card.querySelector('.xp-views');
+      const total = (st.views || 0) + (st.taps || 0);
+      if (span) span.innerHTML = `${icon('eye')} ${faDigits(fmtMembers(total))} بازدید`;
+      else if (total) {
+        const meta = card.querySelector('.xp-meta');
+        if (meta) meta.insertAdjacentHTML('beforeend', ` <span class="xp-views">${icon('eye')} ${faDigits(fmtMembers(total))} بازدید</span>`);
+      }
+    } else {
+      const btn = card.querySelector(`.xp-act[data-act="${field === 'likes' ? 'like' : 'save'}"] span`);
+      if (btn) btn.textContent = faDigits(fmtMembers(cur));
+    }
+  }
+
+  function toggleXpAct(act, pid) {
+    const set = act === 'like' ? xpLiked : xpSaved;
+    const field = act === 'like' ? 'likes' : 'saves';
+    if (set.has(pid)) { set.delete(pid); bumpXpStat(pid, field, -1); }
+    else { set.add(pid); bumpXpStat(pid, field, 1); }
+    xpPersist();
+    const btn = document.querySelector(`.xp-card[data-xpid="${pid}"] .xp-act[data-act="${act}"]`);
+    if (btn) btn.classList.toggle('on', set.has(pid));
   }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-xpcat]');
     if (b) { xpCat = b.dataset.xpcat; renderExplore(); return; }
+    const act = e.target.closest('.xp-act');
+    if (act) { toggleXpAct(act.dataset.act, Number(act.dataset.xpid)); return; }
     const go = e.target.closest('.xp-go');
-    if (go) { const card = go.closest('.xp-card'); if (card) bumpXpViews(Number(card.dataset.xpid)); }
+    if (go) { const card = go.closest('.xp-card'); if (card) bumpXpStat(Number(card.dataset.xpid), 'taps'); }
   });
 
   function render() {
