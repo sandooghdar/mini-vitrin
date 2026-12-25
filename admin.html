@@ -100,6 +100,7 @@
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { if (res.status === 401) { showLogin(); throw new Error('رمز ادمین درست نیست'); } throw new Error(d.message || ('خطا ' + res.status)); }
+    if (d && d.usage) setUsage(d.usage); else if (d && !d.error) bumpLocalUsage();
     return d;
   }
 
@@ -309,22 +310,45 @@
     return (rows || []).filter((r) => JSON.stringify(r).toLowerCase().includes(q));
   }
   // شمارندهٔ مصرف: امروز و این ماه (از جدول function_usage که خود تابع پر می‌کند)
+  let usageRows = [];
+  function setUsage(u) { usageRows = u || []; renderUsage(usageRows); }
+  function bumpLocalUsage() {
+    // هر اکشن موفق = ۱ فراخوانی؛ شمارش محلی تا شمارنده بی‌درنگ بالا برود
+    const today = new Date().toLocaleDateString('sv');
+    const row = usageRows.find((x) => x.day === today);
+    if (row) row.n = Number(row.n) + 1;
+    else usageRows = [...usageRows, { day: today, n: 1 }];
+    renderUsage(usageRows);
+  }
   function renderUsage(u) {
     const box = $('#usageBox');
     if (!u || !u.length) { box.hidden = true; return; }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date().toLocaleDateString('sv');
     const month = today.slice(0, 7);
     const todayN = (u.find((x) => x.day === today) || {}).n || 0;
     const monthN = u.filter((x) => String(x.day).slice(0, 7) === month).reduce((a, x) => a + (Number(x.n) || 0), 0);
+    const QUOTA = 500;
+    const pct = Math.min(100, Math.round((monthN / QUOTA) * 100));
+    const warn = monthN >= 450 ? '#C0392B' : monthN >= 350 ? '#B7791F' : '';
     box.hidden = false;
-    box.innerHTML = `مصرف تابع admin — امروز: <b>${faNum(todayN)}</b> فراخوانی · این ماه: <b>${faNum(monthN)}</b>`;
+    box.style.borderColor = warn ? '#F0C64B' : '';
+    box.innerHTML = `مصرف تابع admin — امروز: <b>${faNum(todayN)}</b> فراخوانی · این ماه: <b style="${warn ? 'color:' + warn : ''}">${faNum(monthN)}</b> از ${faNum(QUOTA)} (${faNum(pct)}٪)`;
   }
+  let inflight = null;
+  let fresh = false;
   async function load(force) {
     $('#list').innerHTML = '<div class="card meta">در حال بارگذاری…</div>';
     try {
-      if (force || !cache) cache = await fetchAll();
+      if (force || !cache) {
+        // حفرهٔ مصرف (نسخهٔ ۰.۴۶): کلیک تب حین بارگذاریِ کند (تابع سرد در موبایل)
+        // هر بار فراخوانی تازه می‌زد چون کش هنوز null بود؛ حالا همهٔ کلیک‌ها
+        // همان «یک» فراخوانی در جریان را صبر می‌کنند.
+        if (!inflight) inflight = fetchAll().finally(() => { inflight = null; });
+        cache = await inflight;
+        fresh = true;
+      }
       const d = cache;
-      renderUsage(d.usage);
+      if (fresh) setUsage(d.usage); // فقط دادهٔ تازهٔ سرور شمارنده را می‌گذارد؛ شمارش محلی اکشن‌ها پس زده نمی‌شود
       // انتخاب‌های ردیف‌هایی که دیگر در این تب نیستند پاک می‌شوند
       const cur = cache[TAB_TABLE[tab] === 'channel_submissions' ? 'submissions' : TAB_TABLE[tab]] || [];
       const ids = new Set(cur.map((x) => Number(x.id)));

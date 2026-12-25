@@ -52,6 +52,19 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "REST_BASE_URL یا Service Key تنظیم نشده است" }, 500);
   }
 
+  // ── شمارندهٔ مصرف (نسخهٔ ۰.۴۶): هر فراخوانی شمرده می‌شود، حتی رمز اشتباه —
+  // دقیقاً مثل شمارش آریانت؛ تا عدد پنل با پنل آریانت یکی بماند.
+  // یک فراخوانی RPC (رایگان): امروز را +۱ می‌کند و ردیف‌های این ماه را برمی‌گرداند.
+  let usage: Array<{ day: string; n: number }> = [];
+  try {
+    const r = await fetch(`${REST}/rpc/usage_snapshot`, {
+      method: "POST",
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_fn: "admin" }),
+    });
+    if (r.ok) usage = await r.json();
+  } catch { /* شمارنده نباید کار ادمین را بشکند */ }
+
   // ── اولین خط منطق: چک رمز ادمین (هدر پنل یا token بدنه) ──
   if (!ADMIN_PASSWORD) {
     return json({ ok: false, error: "Secret ADMIN_PASSWORD در آریانت تنظیم نشده است" }, 500);
@@ -180,6 +193,7 @@ Deno.serve(async (req) => {
           needs: d.needs || [],
           businesses: d.businesses || [],
           ads: d.ads || [],
+          usage,
         });
       } catch {
         const q = "select=*&order=id.desc&limit=100";
