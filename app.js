@@ -145,6 +145,16 @@
       return { ok: false, reason: 'error', msg: msg.slice(0, 160) };
     }
   }
+  // بازکردن لینک ایتا: در برنامک (WebView) پنجرهٔ انتخاب اپ/مرورگر می‌آید؛
+  // در مرورگر همان‌تب باز می‌شود که دکمهٔ برگشت مستقیم برمی‌گرداند (رفع قفل‌شدن).
+  function openExternal(link) {
+    const W = window.Eitaa && window.Eitaa.WebApp;
+    if (W && typeof W.openEitaaLink === 'function') {
+      try { W.openEitaaLink(link); return; } catch (err) { /* پایین */ }
+    }
+    if (/;\s*wv\)/.test(navigator.userAgent || '')) window.open(link, '_blank', 'noopener');
+    else location.href = link;
+  }
   // ثبت کلیک یکتا (الگوی go.html ویترینم) — بی‌صدا، با keepalive
   function recordClick(channelId) {
     try {
@@ -251,8 +261,32 @@
       try { await navigator.share({ title: 'ویترین مینی', text, url }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
-    try { await navigator.clipboard.writeText(text + ' — ' + url); toast('لینک کپی شد'); }
-    catch (e) { toast('اشتراک‌گذاری ممکن نشد'); }
+    // برنامک (WebView) شیت اشتراک بومی ندارد؛ شیت داخل صفحه با گزینه‌ها
+    openShareSheet(text, url);
+  }
+  function openShareSheet(text, url) {
+    const old = document.querySelector('.share-sheet');
+    if (old) old.remove();
+    const sheet = document.createElement('div');
+    sheet.className = 'share-sheet';
+    sheet.innerHTML = `
+      <div class="share-sheet__back"></div>
+      <div class="share-sheet__panel">
+        <div class="share-sheet__title">اشتراک‌گذاری</div>
+        <button class="share-sheet__opt" data-s="copy">${icon('share')} کپی لینک</button>
+        <a class="share-sheet__opt" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}">ارسال در تلگرام</a>
+        <a class="share-sheet__opt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text + ' — ' + url)}">ارسال در واتس‌اپ</a>
+        <button class="share-sheet__opt share-sheet__close" data-s="close">بستن</button>
+      </div>`;
+    document.body.appendChild(sheet);
+    sheet.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-s]');
+      if (!act) return;
+      if (act.dataset.s === 'copy') {
+        try { await navigator.clipboard.writeText(text + ' — ' + url); toast('لینک کپی شد'); } catch (err) { toast('کپی ممکن نشد'); }
+      }
+      sheet.remove();
+    });
   }
   function shareBtn(hashPath, name) {
     return `<button class="act-btn share-btn" data-path="${esc(hashPath)}" data-name="${esc(name || '')}" title="اشتراک‌گذاری">${icon('share')}<span>اشتراک‌گذاری</span></button>`;
@@ -424,7 +458,7 @@
             ${activity ? `<span class="muted ch-activity">${activity}</span>` : ''}
           </div>
           <div class="ch-foot">
-            <span class="btn--vote ${voted ? 'voted' : ''}" data-id="${c.id}" title="رأی با قلب">${icon('heart')} <span class="count">${faDigits(votes)}</span></span>
+            <span class="btn--vote ${voted ? 'voted' : ''}" data-id="${c.id}" data-count="${votes}" title="رأی با قلب">${icon('heart')} <span class="count">${faDigits(votes)}</span></span>
             <span class="ch-view" data-id="${c.id}" data-link="${esc(c.link)}" title="ورود به کانال در ایتا">مشاهده کانال${views ? ' ' + faDigits(views) : ''}</span>
           </div>
         </div>
@@ -979,7 +1013,7 @@
             ${c.created_at ? `<div class="stat stat--wide"><b>${faDate(c.created_at)}</b><span>عضویت در ویترین مینی</span></div>` : ''}
           </div>
           <div class="passport__actions">
-            <span class="btn-vote ${voted ? 'voted' : ''}" data-id="${c.id}" title="رأی با قلب">${icon('heart')} ${faDigits(votes)}</span>
+            <span class="btn-vote ${voted ? 'voted' : ''}" data-id="${c.id}" data-count="${votes}" title="رأی با قلب">${icon('heart')} ${faDigits(votes)}</span>
             <button class="btn-go" data-id="${c.id}" data-link="${esc(c.link)}">مشاهده کانال در ایتا</button>
           </div>
           <div class="detail-actions">
@@ -1107,12 +1141,20 @@
     watchXpScroll();
   }
 
-  // بازگشت از ایتا: اگر صفحه از حافظهٔ مرورگر احیا شد، اکسپلور تازه‌سازی می‌شود (شمارنده‌ها از دیتابیس می‌آیند)
-  // و یک تکانهٔ رندر برای رفع قفل‌شدن نمایش بعد از بازگشت.
+  // بازگشت از ایتا: تکانهٔ رندر برای رفع قفل نمایش، برگشت به همان جای اسکرول
+  // (رفع پریدن به پایین صفحه در برنامک) و تازه‌سازی کامل نما با شمارنده‌های تازه از دیتابیس.
+  let backScrollY = 0;
+  window.addEventListener('pagehide', () => { backScrollY = window.scrollY; });
   window.addEventListener('pageshow', (e) => {
     document.body.style.transform = 'translateZ(0)';
-    requestAnimationFrame(() => { document.body.style.transform = ''; });
-    if (e.persisted && xpCache) { xpCache = null; renderExplore(); }
+    requestAnimationFrame(() => {
+      document.body.style.transform = '';
+      if (backScrollY) window.scrollTo(0, backScrollY);
+    });
+    if (e.persisted) {
+      state.clicks = null;
+      render();
+    }
   });
 
   // بازدیدِ اسکرول: وقتی کارت حدود نصف صفحه دیده شد، در هر بازهٔ کاری یک‌بار شمرده می‌شود
@@ -1139,6 +1181,22 @@
     const cur = Math.max(0, (st[field] || 0) + d);
     st[field] = cur;
     xpStats[pid] = st;
+    // اول نمایش زنده (همان لحظه، حتی اگر صفحه در حال رفتن به ایتا باشد)، بعد ارسال
+    const card = document.querySelector(`.xp-card[data-xpid="${pid}"]`);
+    if (card) {
+      if (field === 'views' || field === 'taps') {
+        const span = card.querySelector('.xp-views');
+        const total = (st.views || 0) + (st.taps || 0);
+        if (span) span.innerHTML = `${icon('eye')} ${faDigits(fmtMembers(total))} بازدید`;
+        else if (total) {
+          const meta = card.querySelector('.xp-meta');
+          if (meta) meta.insertAdjacentHTML('beforeend', ` <span class="xp-views">${icon('eye')} ${faDigits(fmtMembers(total))} بازدید</span>`);
+        }
+      } else {
+        const btn = card.querySelector(`.xp-act[data-act="${field === 'likes' ? 'like' : 'save'}"] span`);
+        if (btn) btn.textContent = faDigits(fmtMembers(cur));
+      }
+    }
     try {
       await fetch(`${CFG.API_URL}/post_stats?on_conflict=post_id`, {
         method: 'POST',
@@ -1150,21 +1208,6 @@
       body: JSON.stringify([{ post_id: pid, views: st.views || 0, taps: st.taps || 0, likes: st.likes || 0, saves: st.saves || 0 }]),
       });
     } catch (e) {}
-    // به‌روزرسانی زندهٔ نمایش
-    const card = document.querySelector(`.xp-card[data-xpid="${pid}"]`);
-    if (!card) return;
-    if (field === 'views' || field === 'taps') {
-      const span = card.querySelector('.xp-views');
-      const total = (st.views || 0) + (st.taps || 0);
-      if (span) span.innerHTML = `${icon('eye')} ${faDigits(fmtMembers(total))} بازدید`;
-      else if (total) {
-        const meta = card.querySelector('.xp-meta');
-        if (meta) meta.insertAdjacentHTML('beforeend', ` <span class="xp-views">${icon('eye')} ${faDigits(fmtMembers(total))} بازدید</span>`);
-      }
-    } else {
-      const btn = card.querySelector(`.xp-act[data-act="${field === 'likes' ? 'like' : 'save'}"] span`);
-      if (btn) btn.textContent = faDigits(fmtMembers(cur));
-    }
   }
 
   function toggleXpAct(act, pid) {
@@ -1173,6 +1216,12 @@
     if (set.has(pid)) { set.delete(pid); bumpXpStat(pid, field, -1); }
     else { set.add(pid); bumpXpStat(pid, field, 1); }
     xpPersist();
+    // ذخیرهٔ پست در بوکمارک‌های پروفایل هم ثبت می‌شود (مثل کانال/کسب‌وکار/نیاز)
+    if (act === 'save') {
+      const r = (xpCache || []).find((x) => x.id === pid);
+      const title = r ? String(r.text || '').trim().slice(0, 80) || 'پست اکسپلور' : 'پست اکسپلور';
+      toggleBookmark('post', pid, title).catch(() => {});
+    }
     // بدون رندر دوباره: جایگاه کارت‌ها ثابت می‌ماند و فقط دکمه و عددش عوض می‌شود.
     // رتبه‌بندی برترین‌ها هنگام ورود دوباره به اکسپلور (رفرش) به‌روز می‌شود.
     const btn = document.querySelector(`.xp-card[data-xpid="${pid}"] .xp-act[data-act="${act}"]`);
@@ -1185,7 +1234,19 @@
     const act = e.target.closest('.xp-act');
     if (act) { toggleXpAct(act.dataset.act, Number(act.dataset.xpid)); return; }
     const go = e.target.closest('.xp-go');
-    if (go) { const card = go.closest('.xp-card'); if (card) bumpXpStat(Number(card.dataset.xpid), 'taps'); }
+    if (go) {
+      e.preventDefault();
+      const card = go.closest('.xp-card');
+      if (card) bumpXpStat(Number(card.dataset.xpid), 'taps');
+      openExternal(go.getAttribute('href'));
+      return;
+    }
+    const dl = e.target.closest('.detail-link');
+    if (dl && dl.getAttribute('href') && /^https?:/.test(dl.getAttribute('href'))) {
+      e.preventDefault();
+      openExternal(dl.getAttribute('href'));
+      return;
+    }
   });
 
   function render() {
@@ -1342,7 +1403,7 @@
       // ذخیره‌شده‌های من: بوکمارک‌های کاربر (REST رایگان؛ الگوی رأی/کلیک با visitor)
       try {
         const bms = await loadBookmarks(true);
-        const typeLabel = { channel: 'کانال', need: 'نیاز', business: 'کسب‌وکار' };
+        const typeLabel = { channel: 'کانال', need: 'نیاز', business: 'کسب‌وکار', post: 'پست' };
         $('#myBookmarksBox').innerHTML = (bms || []).length
           ? bms.map((b) => `
               <div class="mysub-item">
@@ -1351,7 +1412,7 @@
                   <span class="chip" style="background:#F1F5F9;color:#475569">${typeLabel[b.entity_type] || esc(b.entity_type)}</span>
                   <button class="bm-del" data-type="${esc(b.entity_type)}" data-id="${esc(b.entity_id)}" title="حذف از ذخیره‌شده‌ها">${icon('trash')}</button>
                 </div>
-                <a class="bm-open" href="#${b.entity_type === 'business' ? 'biz' : esc(b.entity_type)}/${esc(b.entity_id)}">مشاهده کارت</a>
+                <a class="bm-open" href="#${b.entity_type === 'business' ? 'biz' : b.entity_type === 'post' ? 'explore' : esc(b.entity_type)}/${esc(b.entity_id)}">مشاهده کارت</a>
               </div>`).join('')
           : '<div class="empty">هنوز چیزی ذخیره نکرده‌ای؛ داخل کارت‌ها دکمهٔ «ذخیره» را بزن</div>';
       } catch (e) {
@@ -1515,7 +1576,8 @@
     const nav = e.target.closest('.nav-item');
     if (nav) { navigate(nav.dataset.view); return; }
     // رأی با قلب (الگوی index.html ویترینم): قبل از لینک کارت، با preventDefault
-    const voteBtn = e.target.closest('.btn--vote');
+    // هم کارت داشبورد (.btn--vote) هم پاسپورت (.btn-vote)
+    const voteBtn = e.target.closest('.btn--vote, .btn-vote');
     if (voteBtn) {
       e.preventDefault();
       e.stopPropagation();
@@ -1523,13 +1585,14 @@
       if (voteBtn.classList.contains('voted')) { toast('قبلاً به این کانال رأی دادی'); return; }
       if (remainingVotes() <= 0) { toast('سهم رأی امروزت تمام شد. فردا برگرد!'); return; }
       const countEl = voteBtn.querySelector('.count');
-      const prev = parseInt(String(countEl.textContent).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 10) || 0;
+      const prev = Number(voteBtn.dataset.count) || 0;
+      const setCount = (n) => { if (countEl) countEl.textContent = faDigits(n); else voteBtn.innerHTML = icon('heart') + ' ' + faDigits(n); };
       voteBtn.classList.add('voted');
-      countEl.textContent = faDigits(prev + 1);
+      setCount(prev + 1);
       castVote(id).then((result) => {
         if (!result.ok) {
           voteBtn.classList.remove('voted');
-          countEl.textContent = faDigits(prev);
+          setCount(prev);
           if (result.reason === 'already') toast('قبلاً رأی داده بودی');
           else if (result.reason === 'no-votes') toast('سهم امروزت تمام شد');
           else toast('رأی ثبت نشد. دوباره تلاش کن' + (result.msg ? ' (' + result.msg + ')' : ''));
@@ -1554,9 +1617,9 @@
       }
       const W = window.Eitaa && window.Eitaa.WebApp;
       if (W && typeof W.openEitaaLink === 'function') {
-        try { W.openEitaaLink(link); } catch (err) { window.open(link, '_blank', 'noopener'); }
+        try { W.openEitaaLink(link); } catch (err) { openExternal(link); }
       } else {
-        window.open(link, '_blank', 'noopener');
+        openExternal(link);
       }
       return;
     }
