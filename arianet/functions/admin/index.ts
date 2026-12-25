@@ -16,6 +16,7 @@ const CORS = {
 const ACTIONS = [
   "load",                 // همهٔ فهرست‌ها در یک فراخوانی
   "setSubmissionStatus",  // تأیید/رد/بستن ثبت کانال/گروه/کسب‌وکار
+  "bulkSubmissionStatus", // تأیید/رد/بستن گروهی چند ثبت با یک فراخوانی (صرفه‌جویی اینوکیشن)
   "setChannelStatus",     // پنهان/نمایش کانال
   "setBusinessStatus",    // فعال/پنهان کسب‌وکار
   "setNeedStatus",        // باز/بستن/رد نیاز
@@ -29,6 +30,7 @@ const ACTIONS = [
   "syncBusinessRows",     // ساخت ردیف businesses برای ثبت‌های تأییدشدهٔ جاافتاده
   "editRow",              // ویرایش نام/متن یک ردیف از هر جدول
   "deleteRow",            // حذف ردیف از هر جدول (همهٔ تب‌ها)
+  "bulkDelete",           // حذف گروهی چند ردیف با یک فراخوانی (صرفه‌جویی اینوکیشن)
 ];
 
 function json(body: unknown, status = 200): Response {
@@ -106,6 +108,63 @@ Deno.serve(async (req) => {
     if (!res.ok) throw new Error(`حذف ${table}: HTTP ${res.status}`);
   }
 
+  // درج با برگرداندن ردیف ساخته‌شده (برای به‌روزرسانی دقیق کش پنل بدون فراخوانی اضافه)
+  async function restInsertReturning(table: string, payload: unknown): Promise<Record<string, unknown> | null> {
+    const res = await fetch(`${REST}/${table}`, {
+      method: "POST",
+      headers: { ...baseHeaders, Prefer: "return=representation" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`درج ${table}: HTTP ${res.status}`);
+    const rows = (await res.json()) as Record<string, unknown>[];
+    return rows[0] || null;
+  }
+
+  async function restPatchReturning(table: string, query: string, payload: unknown): Promise<Record<string, unknown>[]> {
+    const res = await fetch(`${REST}/${table}?${query}`, {
+      method: "PATCH",
+      headers: { ...baseHeaders, Prefer: "return=representation" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`ویرایش ${table}: HTTP ${res.status}`);
+    return (await res.json()) as Record<string, unknown>[];
+  }
+
+  // تأیید یک ثبت → ساخت ردیف نهایی (کانال یا کسب‌وکار) با چک تکرار لینک.
+  // ردیف ساخته‌شده را برمی‌گرداند تا پنل کشش را دقیق به‌روز کند.
+  async function createRowForSubmission(
+    sub: Record<string, unknown>,
+  ): Promise<{ table: string; row: Record<string, unknown> } | null> {
+    const link = String(sub.link || "");
+    if (sub.kind === "business") {
+      // کسب‌وکار فقط در جدول businesses می‌رود (نه channels)
+      const bdup = await restSelect("businesses", `select=*&link=eq.${encodeURIComponent(link)}&limit=1`);
+      if (bdup.length > 0) return null;
+      const row = await restInsertReturning("businesses", {
+        name: sub.name,
+        text: sub.description || "",
+        icon: "store",
+        link,
+        category: sub.category || null,
+        status: "approved",
+      });
+      return row ? { table: "businesses", row } : null;
+    }
+    // کانال/گروه → جدول channels (بدون تکرار لینک)
+    const dup = await restSelect("channels", `select=*&link=eq.${encodeURIComponent(link)}&limit=1`);
+    if (dup.length > 0) return null;
+    const row = await restInsertReturning("channels", {
+      name: sub.name,
+      kind: sub.kind || "channel",
+      category: sub.category || "local",
+      link,
+      description: sub.description,
+      avatar_char: String(sub.name || "ک").slice(0, 1),
+      status: "approved",
+    });
+    return row ? { table: "channels", row } : null;
+  }
+
   try {
     // ── همهٔ فهرست‌ها در یک فراخوانی (کم‌مصرف) ──
     if (action === "load") {
@@ -135,7 +194,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ── تغییر وضعیت ثبت (تأیید/رد/بستن) ──
+    // ── تغییر وضعیت ثبت (تأیید/رد/بستن) — ردیف به‌روزشده و ردیف ساخته‌شده را برمی‌گرداند ──
     if (action === "setSubmissionStatus") {
       const { id, status, note } = body as { id: number; status: string; note?: string };
       if (!id || !["approved", "rejected", "closed"].includes(status)) {
@@ -143,49 +202,64 @@ Deno.serve(async (req) => {
       }
       const subs = await restSelect("channel_submissions", `select=*&id=eq.${id}&limit=1`);
       const sub = subs[0] as Record<string, unknown> | undefined;
+      const reviewedAt = new Date().toISOString();
       await restPatch("channel_submissions", `id=eq.${id}`, {
         status,
         review_note: note ?? null,
-        reviewed_at: new Date().toISOString(),
+        reviewed_at: reviewedAt,
       });
       // تأیید ثبت → ساخت ردیف نهایی. این گام‌ها «بعد از» ذخیرهٔ وضعیت‌اند:
       // هر خطایی این‌جا تأیید را ناموفق نشان نمی‌دهد (وضعیت قبلاً ذخیره شده).
+      let created: { table: string; row: Record<string, unknown> } | null = null;
       if (status === "approved" && sub) {
         try {
-          const link = String(sub.link || "");
-          if (sub.kind === "business") {
-            // کسب‌وکار فقط در جدول businesses می‌رود (نه channels)
-            const bdup = await restSelect("businesses", `select=id&link=eq.${encodeURIComponent(link)}&limit=1`);
-            if (bdup.length === 0) {
-              await restInsert("businesses", {
-                name: sub.name,
-                text: sub.description || "",
-                icon: "store",
-                link: sub.link,
-                category: sub.category || null,
-                status: "approved",
-              });
-            }
-          } else {
-            // کانال/گروه → جدول channels (بدون تکرار لینک)
-            const dup = await restSelect("channels", `select=id&link=eq.${encodeURIComponent(link)}&limit=1`);
-            if (dup.length === 0) {
-              await restInsert("channels", {
-                name: sub.name,
-                kind: sub.kind || "channel",
-                category: sub.category || "local",
-                link: sub.link,
-                description: sub.description,
-                avatar_char: String(sub.name || "ک").slice(0, 1),
-                status: "approved",
-              });
-            }
-          }
+          created = await createRowForSubmission(sub);
         } catch (e) {
           console.error("post-approve step failed:", String((e as Error)?.message || e));
         }
       }
-      return json({ ok: true });
+      return json({
+        ok: true,
+        submission: { ...(sub || { id }), status, review_note: note ?? null, reviewed_at: reviewedAt },
+        created,
+      });
+    }
+
+    // ── تأیید/رد/بستن گروهی: چند ثبت با یک فراخوانی (۱۰ تأیید = ۱ اینوکیشن) ──
+    if (action === "bulkSubmissionStatus") {
+      const { ids, status } = body as { ids: number[]; status: string };
+      const list = Array.isArray(ids)
+        ? ids.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+        : [];
+      if (list.length === 0 || !["approved", "rejected", "closed"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      const inq = `(${list.join(",")})`;
+      const subs = await restSelect("channel_submissions", `select=*&id=in.${inq}&limit=100`);
+      const reviewedAt = new Date().toISOString();
+      await restPatch("channel_submissions", `id=in.${inq}`, {
+        status,
+        review_note: null,
+        reviewed_at: reviewedAt,
+      });
+      const created: { table: string; row: Record<string, unknown> }[] = [];
+      if (status === "approved") {
+        for (const sub of subs as Record<string, unknown>[]) {
+          try {
+            const c = await createRowForSubmission(sub);
+            if (c) created.push(c);
+          } catch (e) {
+            console.error("bulk approve step failed:", String((e as Error)?.message || e));
+          }
+        }
+      }
+      return json({
+        ok: true,
+        submissions: (subs as Record<string, unknown>[]).map((s) => ({
+          ...s, status, review_note: null, reviewed_at: reviewedAt,
+        })),
+        created,
+      });
     }
 
     // ── پنهان/نمایش کانال ──
@@ -194,8 +268,8 @@ Deno.serve(async (req) => {
       if (!id || !["approved", "hidden"].includes(status)) {
         return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       }
-      await restPatch("channels", `id=eq.${id}`, { status });
-      return json({ ok: true });
+      const rows = await restPatchReturning("channels", `id=eq.${id}`, { status });
+      return json({ ok: true, row: rows[0] || { id, status } });
     }
 
     // ── فعال/پنهان کسب‌وکار ──
@@ -204,8 +278,8 @@ Deno.serve(async (req) => {
       if (!id || !["approved", "hidden"].includes(status)) {
         return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       }
-      await restPatch("businesses", `id=eq.${id}`, { status });
-      return json({ ok: true });
+      const rows = await restPatchReturning("businesses", `id=eq.${id}`, { status });
+      return json({ ok: true, row: rows[0] || { id, status } });
     }
 
     // ── تغییر وضعیت نیاز ──
@@ -214,8 +288,8 @@ Deno.serve(async (req) => {
       if (!id || !["open", "closed", "rejected"].includes(status)) {
         return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       }
-      await restPatch("needs", `id=eq.${id}`, { status });
-      return json({ ok: true });
+      const rows = await restPatchReturning("needs", `id=eq.${id}`, { status });
+      return json({ ok: true, row: rows[0] || { id, status } });
     }
 
     // ── حذف کانال / نیاز ──
@@ -278,7 +352,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, created });
     }
 
-    // ── ویرایش یک ردیف (نام/متن) — جدول‌های مجاز بسته‌اند ──
+    // ── ویرایش یک ردیف (نام/متن) — جدول‌های مجاز بسته‌اند؛ ردیف به‌روزشده برمی‌گردد ──
     if (action === "editRow") {
       const { table, id, fields } = body as { table: string; id: number; fields: Record<string, unknown> };
       const cols: Record<string, string[]> = {
@@ -292,8 +366,8 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = {};
       for (const k of cols[table]) if (fields && k in fields) patch[k] = fields[k];
       if (Object.keys(patch).length === 0) return json({ ok: false, error: "چیزی برای ویرایش نیست" }, 400);
-      await restPatch(table, `id=eq.${id}`, patch);
-      return json({ ok: true });
+      const rows = await restPatchReturning(table, `id=eq.${id}`, patch);
+      return json({ ok: true, row: rows[0] || { id, ...patch } });
     }
 
     // ── حذف یک ردیف — جدول‌های مجاز بسته‌اند ──
@@ -302,14 +376,28 @@ Deno.serve(async (req) => {
       const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads"];
       if (!allowed.includes(table) || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       await restDelete(table, `id=eq.${id}`);
-      return json({ ok: true });
+      return json({ ok: true, id });
     }
 
-    // ── تبلیغات: سفارش تازه ──
+    // ── حذف گروهی: چند ردیف با یک فراخوانی ──
+    if (action === "bulkDelete") {
+      const { table, ids } = body as { table: string; ids: number[] };
+      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads"];
+      const list = Array.isArray(ids)
+        ? ids.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+        : [];
+      if (!allowed.includes(table) || list.length === 0) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      await restDelete(table, `id=in.(${list.join(",")})`);
+      return json({ ok: true, ids: list });
+    }
+
+    // ── تبلیغات: سفارش تازه (ردیف ساخته‌شده برمی‌گردد) ──
     if (action === "addAd") {
       const { title, contact, text, price, days } = body as Record<string, unknown>;
       if (!title) return json({ ok: false, error: "نام آگهی‌دهنده لازم است" }, 400);
-      await restInsert("ads", {
+      const row = await restInsertReturning("ads", {
         title: String(title),
         contact: contact ? String(contact) : null,
         text: text ? String(text) : null,
@@ -317,7 +405,7 @@ Deno.serve(async (req) => {
         days: days ? Number(days) : null,
         status: "pending",
       });
-      return json({ ok: true });
+      return json({ ok: true, row });
     }
 
     // ── تبلیغات: تغییر وضعیت (فقط یک تبلیغ فعال) ──
@@ -326,12 +414,15 @@ Deno.serve(async (req) => {
       if (!id || !["pending", "active", "done"].includes(status)) {
         return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       }
+      let prev: Record<string, unknown>[] = [];
       if (status === "active") {
         // جایگاه تبلیغ تکی است: تبلیغ فعال قبلی تمام‌شده می‌شود
-        await restPatch("ads", "status=eq.active", { status: "done", ended_at: new Date().toISOString() });
+        prev = await restPatchReturning("ads", "status=eq.active", {
+          status: "done", ended_at: new Date().toISOString(),
+        });
       }
-      await restPatch("ads", `id=eq.${id}`, { status });
-      return json({ ok: true });
+      const rows = await restPatchReturning("ads", `id=eq.${id}`, { status });
+      return json({ ok: true, row: rows[0] || { id, status }, prev });
     }
 
     return json({ ok: false, error: "به نقطهٔ غیرقابل‌دسترس رسید" }, 500);
