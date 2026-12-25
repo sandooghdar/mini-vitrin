@@ -21,7 +21,8 @@
     local:         '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
     store:         '<svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5v9.5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9.5M4 9.5h16M9.5 20v-5h5v5"/></svg>',
     pin:           '<svg viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10a6.5 6.5 0 0 1 13 0c0 4.6-6.5 10-6.5 10Z"/><circle cx="12" cy="10.5" r="2.3"/></svg>',
-    clock:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+    clock:         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+    eye:           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>',
     chat:          '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     check:         '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg>',
     user:          '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>',
@@ -616,7 +617,7 @@
       `<button class="cat-chip ${!state.cat ? 'active' : ''}" data-cat="">همه</button>` +
       Object.entries(CFG.CATEGORIES).map(([k, c]) =>
         `<button class="cat-chip ${state.cat === k ? 'active' : ''}" data-cat="${k}"
-           style="${state.cat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
+           style="${chipColorStyle(k, state.cat === k)}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
     document.querySelectorAll('.cat-chips:not(#needChips)').forEach((el) => {
       if (el.classList.contains('chips-home')) {
@@ -718,7 +719,7 @@
       ? `<span class="need-card__answers has">${icon('chat')} ${faDigits(cnt)} پاسخ</span>`
       : '<span class="need-card__answers">هنوز پاسخی نیست</span>';
     return `
-      <article class="need-card" data-cat="${esc(n.category || 'news')}">
+      <article class="need-card" data-cat="${esc(n.category || 'news')}" style="--cat-color:${cat.color}">
         <svg class="need-card__leaf need-card__leaf--s" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 32 C2 18 12 8 30 4 C28 20 18 30 2 32 Z" fill="#86EFAC" opacity=".7"/></svg>
         <svg class="need-card__leaf need-card__leaf--e" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 32 C2 18 12 8 30 4 C28 20 18 30 2 32 Z" fill="#86EFAC" opacity=".7"/></svg>
         <svg class="need-card__art" viewBox="0 0 72 72" fill="none" stroke="#7C3AED" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -731,7 +732,7 @@
         </svg>
         <div class="need-card__top">
           <h3 class="need-card__title">${esc(n.title)}</h3>
-          <span class="need-card__cat">${esc(cat.label)}</span>
+          <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
         </div>
         ${(n.description || '').trim() ? `<p class="need-card__desc">${esc(n.description.trim())}</p>` : ''}
         <div class="need-card__meta">
@@ -763,7 +764,7 @@
       <article class="need-card" data-cat="${esc(n.category || 'news')}">
         <div class="need-card__top">
           <h3 class="need-card__title">${esc(n.title)}</h3>
-          <span class="need-card__cat">${esc(cat.label)}</span>
+          <span class="need-card__cat" style="color:${cat.color};background:${cat.color}1A">${esc(cat.label)}</span>
         </div>
         ${(n.description || '').trim() ? `<p class="need-card__desc" style="-webkit-line-clamp:unset">${esc(n.description.trim())}</p>` : ''}
         <div class="need-card__meta">
@@ -908,7 +909,7 @@
       `<button class="cat-chip ${!state.needCat ? 'active' : ''}" data-needcat="">همه</button>` +
       Object.entries(CFG.CATEGORIES).map(([k, c]) =>
         `<button class="cat-chip ${state.needCat === k ? 'active' : ''}" data-needcat="${k}"
-           style="${state.needCat === k ? `background:${c.color};color:#fff` : `color:${c.color}`}">${icon(c.icon)} ${c.label}</button>`
+           style="${chipColorStyle(k, state.needCat === k)}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
   }
 
@@ -997,6 +998,7 @@
 
   // ── اکسپلور پست‌ها: خواندن REST مستقیم از channel_posts (رایگان، صفر اینوکیشن) ──
   let xpCache = null;
+  let xpViews = {}; // بازدید مینی‌ویترینی هر پست (post_id → views)
   let xpCat = 'all';
 
   function xpTime(iso) {
@@ -1022,14 +1024,15 @@
     const link = (ch.link && r.eitaa_id && !String(ch.link).includes('joinchat'))
       ? String(ch.link).replace(/\/$/, '') + '/' + r.eitaa_id
       : ch.link;
-    return `<article class="xp-card">
-      <div class="xp-head">
+    const views = xpViews[r.id] || 0;
+    return `<article class="xp-card" data-xpid="${r.id}">
+      <div class="xp-head" style="--xc:${cat.color};--xc-bg:${cat.color}14">
         <span class="xp-ava" style="--ac:${cat.color}">${ava}</span>
         <div style="flex:1;min-width:0">
           <div class="xp-name">${esc(ch.name || '')}</div>
-          <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}${r.views ? ` · <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:11px;height:11px"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg> ${faDigits(fmtMembers(r.views))} بازدید` : ''}</div>
+          <div class="xp-meta">${icon('clock')} ${esc(xpTime(r.posted_at))}${views ? ` <span class="xp-views">${icon('eye')} ${faDigits(fmtMembers(views))} بازدید</span>` : ''}</div>
         </div>
-        <span class="biz-card__cat" style="color:${cat.color}">${icon(cat.icon)} ${cat.label}</span>
+        <span class="biz-card__cat" style="color:${cat.color};background:${cat.color}1A">${icon(cat.icon)} ${cat.label}</span>
       </div>
       ${text ? `<div class="xp-text is-clamped">${esc(text)}</div>` : ''}
       ${media}
@@ -1037,12 +1040,19 @@
     </article>`;
   }
 
+  // رنگ چیپ دسته: فعال = توپرِ رنگ دسته، غیرفعال = ته‌رنگِ همان رنگ (عین رنگ‌بندی ویترینم)
+  const chipColorStyle = (key, active) => {
+    if (key === 'all') return active ? 'background:var(--primary);color:#fff;border-color:transparent' : '';
+    const c = CFG.CATEGORIES[key].color;
+    return active ? `background:${c};color:#fff;border-color:transparent` : `color:${c};background:${c}14;border-color:${c}40`;
+  };
+
   function renderXpChips() {
     const used = new Set(xpCache.map((r) => r.channels && r.channels.category));
     const cats = ['all', ...Object.keys(CFG.CATEGORIES).filter((k) => used.has(k))];
     $('#xpChips').innerHTML = cats.map((c) => {
       const lbl = c === 'all' ? 'همه' : CFG.CATEGORIES[c].label;
-      return `<button class="cat-chip ${xpCat === c ? 'active' : ''}" data-xpcat="${c}">${lbl}</button>`;
+      return `<button class="cat-chip ${xpCat === c ? 'active' : ''}" data-xpcat="${c}" style="${chipColorStyle(c, xpCat === c)}">${lbl}</button>`;
     }).join('');
   }
 
@@ -1054,6 +1064,13 @@
         const res = await rest('channel_posts?select=id,text,media_url,posted_at,eitaa_id,views,channels!inner(id,name,link,avatar_url,avatar_char,category)&order=posted_at.desc.nullslast,id.desc&limit=60');
         xpCache = Array.isArray(res) ? res : [];
       } catch (e) { xpCache = []; }
+      // بازدید مینی‌ویترینی کاربران (جدول post_views) — بازدید ایتا نمایش داده نمی‌شود
+      if (xpCache.length) {
+        try {
+          const vs = await rest(`post_views?select=post_id,views&post_id=in.(${xpCache.map((r) => r.id).join(',')})`);
+          (Array.isArray(vs) ? vs : []).forEach((v) => { xpViews[v.post_id] = v.views || 0; });
+        } catch (e) {}
+      }
     }
     renderXpChips();
     const rows = xpCat === 'all' ? xpCache : xpCache.filter((r) => r.channels && r.channels.category === xpCat);
@@ -1062,9 +1079,27 @@
       : '<div class="xp-empty">هنوز پستی جمع‌آوری نشده. جمع‌آوری خودکار هر ۶ ساعت انجام می‌شود.</div>';
   }
 
+  // شمارش بازدید مینی‌ویترینی: با لمس «مشاهده در ایتا» — upsert صفر-اینوکیشن با anon
+  async function bumpXpViews(pid) {
+    if (!pid) return;
+    const cur = (xpViews[pid] || 0) + 1;
+    xpViews[pid] = cur;
+    try {
+      await fetch(`${CFG.API_URL}/post_views?on_conflict=post_id`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+        body: JSON.stringify([{ post_id: pid, views: cur }]),
+      });
+      const span = document.querySelector(`.xp-card[data-xpid="${pid}"] .xp-views`);
+      if (span) span.innerHTML = `${icon('eye')} ${faDigits(fmtMembers(cur))} بازدید`;
+    } catch (e) {}
+  }
+
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-xpcat]');
-    if (b) { xpCat = b.dataset.xpcat; renderExplore(); }
+    if (b) { xpCat = b.dataset.xpcat; renderExplore(); return; }
+    const go = e.target.closest('.xp-go');
+    if (go) { const card = go.closest('.xp-card'); if (card) bumpXpViews(Number(card.dataset.xpid)); }
   });
 
   function render() {
