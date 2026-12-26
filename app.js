@@ -1156,7 +1156,7 @@
           <div class="xp-ad__row">
             ${a.avatar_url
               ? `<img class="xp-ad__ava" src="${esc(a.avatar_url)}" alt="">`
-              : `<span class="xp-ad__ava">${icon('users')}</span>`}
+              : `<span class="xp-ad__ava" style="font-weight:800;font-size:14px">${esc(String(a.title || 'ک').trim().slice(0, 1))}</span>`}
             <div class="xp-ad__info">
               <b>${esc(a.title)}</b>
               <span class="xp-ad__badge">${icon('star')} جایگاه ویژه</span>
