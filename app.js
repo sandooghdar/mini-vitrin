@@ -1132,13 +1132,92 @@
     } else {
       rows = xpCache.filter((r) => r.channels && r.channels.category === xpCat);
     }
-    list.innerHTML = (xpCat === 'all' && rows.length
-      ? `<div class="xp-hint">${icon('star')} پست‌های نشان‌دارِ «برترین تعامل» بر اساس تعامل واقعی کاربران (بازدید، لایک، ذخیره) صدرنشین می‌شوند — هر کانالی با هر تعداد فالوور شانس دیده‌شدن دارد.</div>`
-      : '')
-      + (rows.length
+    // تبلیغ‌های جایگاه ویژه (۳ جایگاه) — یک فراخوانی RPC رایگان با چرخش خودکار
+    try {
+      const ads = await restPost('rpc/explore_ads_active');
+      renderXpAds(Array.isArray(ads) ? ads : []);
+    } catch (e) { renderXpAds([]); }
+    list.innerHTML = (rows.length
       ? rows.map((r) => xpCard(r, xpCat === 'all' && rows.indexOf(r) < 5 && xpScore(xpStats[r.id]) > 0)).join('')
       : '<div class="xp-empty">هنوز پستی جمع‌آوری نشده. جمع‌آوری خودکار هر ۶ ساعت انجام می‌شود.</div>');
     watchXpScroll();
+  }
+
+  // ── کارت جایگاه ویژهٔ تبلیغ: تا ۳ تبلیغ فعال، با همان الگوی سربرگ پست ──
+  function renderXpAds(ads) {
+    const box = $('#xpAds');
+    if (!box) return;
+    if (!ads.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="xp-ads-card">
+      <div class="xp-ads-head">${icon('star')} جایگاه ویژه تبلیغ</div>
+      ${ads.map((a) => `
+        <a class="xp-ad" data-adid="${a.id}" href="${esc(a.link)}">
+          ${a.banner_url ? `<img class="xp-ad__banner" src="${esc(a.banner_url)}" alt="بنر تبلیغ">` : ''}
+          <div class="xp-ad__row">
+            ${a.avatar_url
+              ? `<img class="xp-ad__ava" src="${esc(a.avatar_url)}" alt="">`
+              : `<span class="xp-ad__ava">${icon('users')}</span>`}
+            <div class="xp-ad__info">
+              <b>${esc(a.title)}</b>
+              <span class="xp-ad__badge">${icon('star')} جایگاه ویژه</span>
+            </div>
+            <span class="xp-ad__views">${icon('eye')} ${faDigits(fmtMembers(a.views || 0))} بازدید</span>
+          </div>
+        </a>`).join('')}
+    </div>`;
+    watchXpAds();
+  }
+
+  // شمارش بازدید تبلیغ: هر تبلیغ در هر نشست یک‌بار (وقتی نیمهٔ کارت دیده شد)
+  const xpAdSeen = new Set(JSON.parse(sessionStorage.getItem('xpAdSeen') || '[]'));
+  let xpAdObserver = null;
+  function watchXpAds() {
+    if (xpAdObserver) xpAdObserver.disconnect();
+    const cards = [...document.querySelectorAll('.xp-ad')];
+    if (!cards.length) return;
+    xpAdObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const el = en.target;
+        xpAdObserver.unobserve(el);
+        const id = Number(el.dataset.adid);
+        if (!id || xpAdSeen.has(id)) return;
+        xpAdSeen.add(id);
+        try { sessionStorage.setItem('xpAdSeen', JSON.stringify([...xpAdSeen])); } catch (e) {}
+        // RPC اتمیک: +۱ بازدید؛ اگر به سقف رسید، تبلیغ بسته و گزارشش ذخیره می‌شود
+        restPost('rpc/explore_ad_view', { p_ad: id })
+          .then((rows) => {
+            const v = Array.isArray(rows) ? rows[0] : rows;
+            const span = el.querySelector('.xp-ad__views');
+            if (span && v != null) span.innerHTML = `${icon('eye')} ${faDigits(fmtMembers(Number(v)))} بازدید`;
+          })
+          .catch(() => {});
+      });
+    }, { threshold: 0.5 });
+    cards.forEach((c) => xpAdObserver.observe(c));
+  }
+
+  // شیت راهنمای اکسپلور: همان متن دو کارت قبلی، تمیز و هایلایت‌شده
+  function openXpHelp() {
+    const old = document.querySelector('.share-sheet');
+    if (old) old.remove();
+    const sheet = document.createElement('div');
+    sheet.className = 'share-sheet';
+    sheet.innerHTML = `
+      <div class="share-sheet__back"></div>
+      <div class="share-sheet__panel">
+        <div class="share-sheet__title">راهنمای اکسپلور</div>
+        <div class="xp-help-body">
+          <div class="xp-help-li">${icon('clock')}<p><b>اکسپلور پست‌ها</b> — آخرین پست‌های کانال‌های عضو مینی ویترین؛ <mark>جمع‌آوری خودکار</mark> پست‌های منتخب کانال‌های عضو.</p></div>
+          <div class="xp-help-li">${icon('star')}<p>پست‌های نشان‌دارِ <mark>«برترین تعامل»</mark> بر اساس تعامل واقعی کاربران (<mark>بازدید، لایک، ذخیره</mark>) صدرنشین می‌شوند — <mark>هر کانال با هر تعداد فالوور</mark> شانس دیده‌شدن دارد.</p></div>
+          <div class="xp-help-li">${icon('eye')}<p>بازدید پست‌ها با <mark>اسکرول</mark> شمرده می‌شود و تپ روی «مشاهده»، لایک و ذخیره هم در نمرهٔ تعامل می‌آید.</p></div>
+        </div>
+        <button class="share-sheet__opt share-sheet__close" data-s="close">بستن</button>
+      </div>`;
+    document.body.appendChild(sheet);
+    sheet.addEventListener('click', (e) => {
+      if (e.target.closest('[data-s]')) sheet.remove();
+    });
   }
 
   // بازگشت از ایتا: تکانهٔ رندر برای رفع قفل نمایش، برگشت به همان جای اسکرول
@@ -1247,6 +1326,14 @@
       openExternal(dl.getAttribute('href'));
       return;
     }
+    // تبلیغ جایگاه ویژه: تپ = باز کردن لینک (بازدیدِ نمایش جداگانه با اسکرول شمرده می‌شود)
+    const ad = e.target.closest('.xp-ad');
+    if (ad) {
+      e.preventDefault();
+      openExternal(ad.getAttribute('href'));
+      return;
+    }
+    if (e.target.closest('#xpHelpBtn')) { openXpHelp(); return; }
   });
 
   function render() {

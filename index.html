@@ -164,6 +164,36 @@
 
   /* ── اکسپلور پست‌ها ── */
   .xp-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+  .xp-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .xp-title { margin: 0; font-size: 16px; color: #0B6B62; }
+  .xp-help-btn {
+    display: inline-flex; align-items: center; gap: 5px; font-family: inherit; cursor: pointer;
+    background: #ECFDF5; color: #0B6B62; border: 1px dashed #14A899; border-radius: 999px;
+    font-size: 12px; font-weight: 700; padding: 6px 12px; min-height: 32px;
+  }
+  .xp-help-btn svg { width: 13px; height: 13px; }
+  /* کارت جایگاه ویژهٔ تبلیغ (۳ جایگاه) */
+  .xp-ads-card { background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 16px; padding: 10px; margin-bottom: 12px; }
+  .xp-ads-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #92400E; margin-bottom: 8px; }
+  .xp-ads-head svg { width: 13px; height: 13px; }
+  .xp-ad { display: block; background: #fff; border: 1px solid #FDE68A; border-radius: 12px; padding: 8px; margin-bottom: 8px; text-decoration: none; color: inherit; }
+  .xp-ad:last-child { margin-bottom: 0; }
+  .xp-ad__banner { display: block; width: 100%; max-height: 120px; object-fit: cover; border-radius: 9px; margin-bottom: 7px; }
+  .xp-ad__row { display: flex; align-items: center; gap: 8px; }
+  .xp-ad__ava { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; background: #FEF3C7; display: inline-flex; align-items: center; justify-content: center; color: #B45309; }
+  .xp-ad__ava svg { width: 16px; height: 16px; }
+  .xp-ad__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .xp-ad__info b { font-size: 13px; color: #1F2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .xp-ad__badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 800; color: #92400E; background: #FEF3C7; border-radius: 999px; padding: 2px 8px; width: fit-content; }
+  .xp-ad__badge svg { width: 10px; height: 10px; }
+  .xp-ad__views { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #6B7280; flex: none; }
+  .xp-ad__views svg { width: 12px; height: 12px; }
+  /* شیت راهنمای اکسپلور */
+  .xp-help-body { font-size: 13px; line-height: 2; color: #374151; }
+  .xp-help-body p { margin: 0 0 10px; }
+  .xp-help-body mark { background: #FEF3C7; color: #92400E; border-radius: 5px; padding: 1px 6px; font-weight: 700; }
+  .xp-help-body .xp-help-li { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+  .xp-help-body .xp-help-li svg { width: 15px; height: 15px; flex: none; margin-top: 5px; color: #0B6B62; }
   .xp-banner { background: linear-gradient(135deg, #0B6B62, #08796F 55%, #14A899); border-radius: 16px; padding: 13px 16px 14px; color: #fff; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(8,121,111,.18); }
   .xp-banner h2 { margin: 0 0 5px; font-size: 16px; display: flex; align-items: center; gap: 7px; }
   .xp-banner h2 svg { width: 17px; height: 17px; flex: none; }
@@ -950,13 +980,15 @@
   </section>
 
   <!-- حساب -->
+  <!-- اکسپلور -->
   <section id="view-explore" hidden>
     <div class="section">
-      <div class="xp-banner">
-        <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>اکسپلور پست‌ها</h2>
-        <p>• آخرین پست‌های کانال‌های عضو مینی ویترین — جمع‌آوری خودکار پست های منتخب کانال‌های عضو</p>
+      <div class="xp-topbar">
+        <h2 class="xp-title">اکسپلور</h2>
+        <button id="xpHelpBtn" class="xp-help-btn" type="button">راهنما</button>
       </div>
       <div id="xpChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div id="xpAds"></div>
       <div id="xpList"></div>
     </div>
   </section>
@@ -993,6 +1025,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

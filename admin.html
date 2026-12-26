@@ -258,6 +258,48 @@
     return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
   }
 
+  // ── جایگاه ویژهٔ اکسپلور: فرم و ردیف‌های تبلیغ (۳ جایگاه) ──
+  const XAD_STATUS = { queued: 'در نوبت', active: 'فعال', done: 'پایان‌یافته' };
+
+  function xAdFormHtml() {
+    return `<div class="card">
+      <div class="name">تبلیغ تازه در جایگاه ویژهٔ اکسپلور</div>
+      <div class="meta">لینک کانال ثبت‌شده را بدهید تا نام و لوگو خودکار پر شود؛ سقف بازدید و زمان پایان اختیاری‌اند. تبلیغ پس از پایانِ خودکار یا دستی، گزارشش ذخیره و تبلیغ نوبتی بعدی همان جایگاه فعال می‌شود.</div>
+      <div class="ad-grid">
+        <select id="xAdSlot"><option value="1">جایگاه ۱</option><option value="2">جایگاه ۲</option><option value="3">جایگاه ۳</option></select>
+        <input id="xAdLink" placeholder="لینک ایتا (مثل https://eitaa.com/name)" />
+        <input id="xAdTitle" placeholder="عنوان (خالی = خودکار از کانال)" />
+        <input id="xAdTarget" type="number" inputmode="numeric" placeholder="سقف بازدید (خالی = بی‌سقف)" />
+        <input id="xAdEnd" type="datetime-local" placeholder="زمان پایان (اختیاری)" />
+        <input id="xAdBanner" type="file" accept="image/*" />
+      </div>
+      <div class="meta" id="xAdBannerName"></div>
+      <button class="btn-g" id="xAdAddBtn" style="margin-top:8px">ثبت تبلیغ (به نوبت)</button>
+    </div>`;
+  }
+
+  function xAdRow(r) {
+    const rep = r.report || {};
+    const repTxt = r.status === 'done'
+      ? `<div class="meta">گزارش: ${rep.reason === 'views' ? 'پایان با رسیدن به سقف بازدید' : rep.reason === 'manual' ? 'پایان دستی' : 'پایان با رسیدن زمان'} — بازدید: ${faNum(r.views || 0)}${rep.target_views ? ' از ' + faNum(rep.target_views) : ''}${rep.ended_at ? ' — پایان: ' + new Date(rep.ended_at).toLocaleString('fa-IR') : ''}</div>`
+      : '';
+    return `<div class="card">
+      <div class="name">جایگاه ${faNum(r.slot)} — ${esc(r.title)} <span class="badge b-${r.status === 'active' ? 'active' : r.status === 'queued' ? 'pending' : 'done'}">${XAD_STATUS[r.status] || esc(r.status)}</span></div>
+      ${r.banner_url ? `<img src="${esc(r.banner_url)}" alt="بنر" style="max-width:100%;max-height:90px;border-radius:10px;margin:6px 0" />` : ''}
+      <div class="meta">لینک: <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></div>
+      <div class="meta">بازدید: ${faNum(r.views || 0)}${r.target_views ? ' / سقف ' + faNum(r.target_views) : ''}${r.end_at ? ' — پایان: ' + new Date(r.end_at).toLocaleString('fa-IR') : ''}</div>
+      <div class="meta">شروع: ${new Date(r.started_at || r.created_at).toLocaleString('fa-IR')}</div>
+      ${repTxt}
+      <div class="row">
+        ${r.status !== 'active' ? `<button class="btn-g" data-act="xActivate" data-id="${r.id}">فعال‌سازی</button>` : ''}
+        ${r.status === 'active' ? `<button class="btn-g" data-act="xDone" data-id="${r.id}">پایان تبلیغ</button>` : ''}
+        ${r.status === 'done' ? `<button class="btn-g" data-act="xQueue" data-id="${r.id}">بازگشت به نوبت</button>` : ''}
+        <button class="btn-g" data-act="xEdit" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="explore_ads" data-id="${r.id}">حذف</button>
+      </div>
+    </div>`;
+  }
+
   let cache = null; // کش فهرست‌ها: هر «تازه‌سازی» فقط یک فراخوانی، جابه‌جایی تب رایگان
   // ── به‌روزرسانی محلی کش بعد از هر اکشن (صرفه‌جویی اینوکیشن) ──
   // قبلاً بعد از هر عملیات load(true) می‌خورد = ۲ اینوکیشن برای هر کار.
@@ -367,7 +409,10 @@
           '<div class="card meta">ثبت‌های کسب‌وکاریِ تأییدشده‌ای که ردیفشان ساخته نشده را یک‌بار هم‌گام می‌کند: <button id="bizSyncBtn" class="btn-g" data-act="bizSync">هم‌گام‌سازی</button></div>'
           + (d.businesses.length ? filterRows(d.businesses).map(bizRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>' : '<div class="card meta">کسب‌وکاری نیست</div>');
       } else if (tab === 'ads') {
-        $('#list').innerHTML = adFormHtml() + (d.ads && d.ads.length
+        $('#list').innerHTML = adFormHtml() + xAdFormHtml() + '<div class="name" style="margin:10px 2px">تبلیغ‌های جایگاه ویژهٔ اکسپلور</div>'
+          + ((d.explore_ads && d.explore_ads.length) ? filterRows(d.explore_ads).map(xAdRow).join('') : '<div class="card meta">تبلیغی در جایگاه ویژه نیست</div>')
+          + '<div class="name" style="margin:10px 2px">سفارش‌های تبلیغ متن بیو</div>'
+          + (d.ads && d.ads.length
           ? filterRows(d.ads).map(adRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>'
           : '<div class="card meta">سفارش تبلیغی نیست</div>');
       } else {
@@ -378,6 +423,23 @@
   }
 
   document.addEventListener('change', (e) => {
+    // بنر/پوستر: فشرده‌سازی در مرورگر (عرض حداکثر ۹۰۰، JPEG ۷۲٪) و ذخیره به‌صورت dataURL
+    if (e.target.id === 'xAdBanner' && e.target.files && e.target.files[0]) {
+      const f = e.target.files[0];
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 900 / img.width);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        window.__xAdBannerData = c.toDataURL('image/jpeg', 0.72);
+        $('#xAdBannerName').textContent = `بنر آماده شد (${faNum(Math.round(window.__xAdBannerData.length / 1024))} کیلوبایت)`;
+      };
+      img.onerror = () => { $('#xAdBannerName').textContent = 'خواندن تصویر ممکن نشد'; };
+      img.src = URL.createObjectURL(f);
+      return;
+    }
     const box = e.target.closest('.pickbox');
     if (!box) return;
     const id = Number(box.dataset.id);
@@ -404,6 +466,28 @@
         else cache.ads.unshift({ id: -Date.now(), title: $('#adTitle').value.trim(), contact: $('#adContact').value.trim() || null, text: $('#adText').value.trim() || null, price: Number($('#adPrice').value) || null, days: Number($('#adDays').value) || null, status: 'pending' });
         load(false);
       } catch (err) { errBox(err.message); addBtn.disabled = false; }
+      return;
+    }
+    // ── ثبت تبلیغ جایگاه ویژهٔ اکسپلور ──
+    const xAddBtn = e.target.closest('#xAdAddBtn');
+    if (xAddBtn) {
+      xAddBtn.disabled = true;
+      try {
+        const endRaw = $('#xAdEnd').value;
+        const d = await api('addExploreAd', {
+          slot: Number($('#xAdSlot').value),
+          link: $('#xAdLink').value.trim(),
+          title: $('#xAdTitle').value.trim() || null,
+          target_views: Number($('#xAdTarget').value) || null,
+          end_at: endRaw ? new Date(endRaw).toISOString() : null,
+          banner_url: window.__xAdBannerData || null,
+        });
+        toast('تبلیغ ثبت شد (در نوبت)');
+        cache.explore_ads = cache.explore_ads || [];
+        if (d && d.row) cache.explore_ads.unshift(d.row);
+        window.__xAdBannerData = null;
+        load(false);
+      } catch (err) { errBox(err.message); xAddBtn.disabled = false; }
       return;
     }
     const b = e.target.closest('button[data-act]');
@@ -471,13 +555,34 @@
       if (act === 'del') {
         if (!confirm('این ردیف برای همیشه حذف شود؟')) { b.disabled = false; return; }
         await api('deleteRow', { table: b.dataset.table, id });
-        applyDel({ channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads' }[b.dataset.table], id);
+        applyDel({ channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads', explore_ads:'explore_ads' }[b.dataset.table], id);
       }
       if (act === 'adActivate' || act === 'adDone') {
         const st = act === 'adActivate' ? 'active' : 'done';
         const d = await api('setAdStatus', { id, status: st });
         applyStatus('ads', id, (d && d.row && d.row.status) || st);
         if (d && d.prev) d.prev.forEach((p) => applyEdit('ads', Number(p.id), { status: 'done' }));
+      }
+      // ── جایگاه ویژهٔ اکسپلور ──
+      if (act === 'xActivate' || act === 'xDone' || act === 'xQueue') {
+        const st = act === 'xActivate' ? 'active' : act === 'xDone' ? 'done' : 'queued';
+        const d = await api('setExploreAdStatus', { id, status: st });
+        applyEdit('explore_ads', id, (d && d.row) || { id, status: st });
+      }
+      if (act === 'xEdit') {
+        const r = ((cache || {}).explore_ads || []).find((x) => Number(x.id) === id);
+        if (!r) throw new Error('ردیف پیدا نشد؛ تازه‌سازی کنید');
+        const tt = prompt('عنوان تازه:', r.title || '');
+        if (tt === null) { b.disabled = false; return; }
+        const ll = prompt('لینک تازه:', r.link || '');
+        if (ll === null) { b.disabled = false; return; }
+        const tv = prompt('سقف بازدید تازه (خالی = بی‌سقف):', r.target_views || '');
+        if (tv === null) { b.disabled = false; return; }
+        const ee = prompt('زمان پایان تازه (YYYY-MM-DDTHH:MM، خالی = بی‌زمان):', r.end_at ? String(r.end_at).slice(0, 16) : '');
+        if (ee === null) { b.disabled = false; return; }
+        const fields = { title: tt.trim(), link: ll.trim(), target_views: tv ? Number(tv) : null, end_at: ee ? new Date(ee).toISOString() : null };
+        const d = await api('editRow', { table: 'explore_ads', id, fields });
+        applyEdit('explore_ads', id, (d && d.row) || { id, ...fields });
       }
       toast('انجام شد');
       load(false); // رندر از کش: صفر فراخوانی اضافه (هر عملیات فقط ۱ اینوکیشن)

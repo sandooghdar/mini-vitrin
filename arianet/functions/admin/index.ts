@@ -27,6 +27,8 @@ const ACTIONS = [
   "setSlideActive",
   "addAd",                // سفارش تبلیغ تازه
   "setAdStatus",          // فعال‌سازی/پایان تبلیغ (جایگاه تبلیغ)
+  "addExploreAd",         // جایگاه ویژهٔ اکسپلور: تبلیغ تازه (نوبت)
+  "setExploreAdStatus",   // جایگاه ویژهٔ اکسپلور: فعال‌سازی/پایان دستی
   "syncBusinessRows",     // ساخت ردیف businesses برای ثبت‌های تأییدشدهٔ جاافتاده
   "editRow",              // ویرایش نام/متن یک ردیف از هر جدول
   "deleteRow",            // حذف ردیف از هر جدول (همهٔ تب‌ها)
@@ -198,19 +200,21 @@ Deno.serve(async (req) => {
           needs: d.needs || [],
           businesses: d.businesses || [],
           ads: d.ads || [],
+          explore_ads: d.explore_ads || [],
           usage,
           usageErr,
         });
       } catch {
         const q = "select=*&order=id.desc&limit=100";
-        const [submissions, channels, needs, businesses, ads] = await Promise.all([
+        const [submissions, channels, needs, businesses, ads, exploreAds] = await Promise.all([
           restSelect("channel_submissions", q),
           restSelect("channels", q),
           restSelect("needs", q),
           restSelect("businesses", q),
           restSelect("ads", "select=*&order=id.desc&limit=50"),
+          restSelect("explore_ads", "select=*&order=id.desc&limit=60"),
         ]);
-        return json({ submissions, channels, needs, businesses, ads });
+        return json({ submissions, channels, needs, businesses, ads, explore_ads: exploreAds });
       }
     }
 
@@ -381,6 +385,7 @@ Deno.serve(async (req) => {
         businesses: ["name", "text"],
         channel_submissions: ["name", "description"],
         ads: ["title", "contact", "text"],
+        explore_ads: ["title", "link", "banner_url", "avatar_url", "target_views", "end_at", "slot"],
       };
       if (!cols[table] || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       const patch: Record<string, unknown> = {};
@@ -393,7 +398,7 @@ Deno.serve(async (req) => {
     // ── حذف یک ردیف — جدول‌های مجاز بسته‌اند ──
     if (action === "deleteRow") {
       const { table, id } = body as { table: string; id: number };
-      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads"];
+      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads", "explore_ads"];
       if (!allowed.includes(table) || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       await restDelete(table, `id=eq.${id}`);
       return json({ ok: true, id });
@@ -402,7 +407,7 @@ Deno.serve(async (req) => {
     // ── حذف گروهی: چند ردیف با یک فراخوانی ──
     if (action === "bulkDelete") {
       const { table, ids } = body as { table: string; ids: number[] };
-      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads"];
+      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads", "explore_ads"];
       const list = Array.isArray(ids)
         ? ids.map(Number).filter((n) => Number.isFinite(n) && n > 0)
         : [];
@@ -443,6 +448,60 @@ Deno.serve(async (req) => {
       }
       const rows = await restPatchReturning("ads", `id=eq.${id}`, { status });
       return json({ ok: true, row: rows[0] || { id, status }, prev });
+    }
+
+    // ── جایگاه ویژهٔ اکسپلور: ثبت تبلیغ تازه (نوبت) ──
+    // اگر لینک با یک کانال ثبت‌شده مطابق باشد، نام و لوگو خودکار از همان‌جا پر می‌شود.
+    if (action === "addExploreAd") {
+      const { slot, title, link, avatar_url, banner_url, target_views, end_at } =
+        body as Record<string, unknown>;
+      const s = Number(slot);
+      if (![1, 2, 3].includes(s)) return json({ ok: false, error: "جایگاه باید ۱ تا ۳ باشد" }, 400);
+      const linkStr = String(link || "").trim();
+      if (!/^https?:\/\//.test(linkStr)) return json({ ok: false, error: "لینک ایتا لازم است" }, 400);
+      let t = String(title || "").trim();
+      let av = avatar_url ? String(avatar_url) : null;
+      const slug = linkStr.replace(/\/+$/, "").split("/").pop() || "";
+      if (slug) {
+        try {
+          const ch = (await restSelect("channels", `select=name,avatar_url&link=ilike.%25/${slug}&limit=1`)) as Array<Record<string, unknown>>;
+          const c = ch[0];
+          if (c) {
+            if (!t) t = String(c.name || "");
+            if (!av && c.avatar_url) av = String(c.avatar_url);
+          }
+        } catch { /* کانال نبود؛ عنوان دستی لازم است */ }
+      }
+      if (!t) return json({ ok: false, error: "عنوان لازم است (یا لینک یک کانال ثبت‌شده بدهید تا خودکار پر شود)" }, 400);
+      const row = await restInsertReturning("explore_ads", {
+        slot: s,
+        title: t,
+        link: linkStr,
+        avatar_url: av,
+        banner_url: banner_url ? String(banner_url) : null,
+        target_views: target_views ? Number(target_views) : null,
+        end_at: end_at ? String(end_at) : null,
+        status: "queued",
+      });
+      return json({ ok: true, row });
+    }
+
+    // ── جایگاه ویژهٔ اکسپلور: تغییر وضعیت دستی (فعال‌سازی/پایان/بازگشت به نوبت) ──
+    if (action === "setExploreAdStatus") {
+      const { id, status } = body as { id: number; status: string };
+      if (!id || !["queued", "active", "done"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      const patch: Record<string, unknown> = { status };
+      if (status === "active") patch.started_at = new Date().toISOString();
+      if (status === "done") {
+        patch.report = {
+          reason: "manual",
+          ended_at: new Date().toISOString(),
+        };
+      }
+      const rows = await restPatchReturning("explore_ads", `id=eq.${id}`, patch);
+      return json({ ok: true, row: rows[0] || { id, status } });
     }
 
     return json({ ok: false, error: "به نقطهٔ غیرقابل‌دسترس رسید" }, 500);
