@@ -708,7 +708,7 @@
         `<button class="cat-chip ${state.cat === k ? 'active' : ''}" data-cat="${k}"
            style="${chipColorStyle(k, state.cat === k)}">${icon(c.icon)} ${c.label}</button>`
       ).join('');
-    document.querySelectorAll('.cat-chips:not(#needChips)').forEach((el) => {
+    document.querySelectorAll('.cat-chips:not(#needChips):not(#typeChips)').forEach((el) => {
       if (el.classList.contains('chips-home')) {
         // کاشی‌های خانه عین نمونهٔ مرجع: همه هم‌اندازه، بدون دکمهٔ «همه»
         el.innerHTML = Object.entries(CFG.CATEGORIES).map(([k, c]) =>
