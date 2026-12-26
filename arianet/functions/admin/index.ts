@@ -457,8 +457,10 @@ Deno.serve(async (req) => {
         body as Record<string, unknown>;
       const s = Number(slot);
       if (![1, 2, 3].includes(s)) return json({ ok: false, error: "جایگاه باید ۱ تا ۳ باشد" }, 400);
-      const linkStr = String(link || "").trim();
-      if (!/^https?:\/\//.test(linkStr)) return json({ ok: false, error: "لینک ایتا لازم است" }, 400);
+      const linkRaw = String(link || "").trim();
+      // نرمال‌سازی: «eitaa.com/name» هم قبول است و به https:// تبدیل می‌شود
+      const linkStr = /^https?:\/\//i.test(linkRaw) ? linkRaw : (linkRaw ? `https://${linkRaw}` : "");
+      if (!/^https?:\/\//i.test(linkStr)) return json({ ok: false, error: "لینک ایتا لازم است (مثل eitaa.com/name)" }, 400);
       let t = String(title || "").trim();
       let av = avatar_url ? String(avatar_url) : null;
       const slug = linkStr.replace(/\/+$/, "").split("/").pop() || "";
