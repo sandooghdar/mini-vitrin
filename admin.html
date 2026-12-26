@@ -67,7 +67,7 @@
   <div class="row" style="margin-bottom:10px">
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
     <button class="btn-g" id="logoutBtn">خروج</button>
-    <span class="meta" style="margin-inline-start:auto">نسخهٔ ۰.۴۷</span>
+    <span class="meta" style="margin-inline-start:auto">نسخهٔ ۰.۴۸</span>
   </div>
   <div id="usageBox" class="card meta" style="margin-bottom:10px" hidden></div>
   <input id="adminSearch" type="search" placeholder="جست‌وجو در این تب (نام، توضیح، لینک…)…" style="margin-bottom:10px">
@@ -426,12 +426,9 @@
           '<div class="card meta">ثبت‌های کسب‌وکاریِ تأییدشده‌ای که ردیفشان ساخته نشده را یک‌بار هم‌گام می‌کند: <button id="bizSyncBtn" class="btn-g" data-act="bizSync">هم‌گام‌سازی</button></div>'
           + (d.businesses.length ? filterRows(d.businesses).map(bizRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>' : '<div class="card meta">کسب‌وکاری نیست</div>');
       } else if (tab === 'ads') {
-        $('#list').innerHTML = adFormHtml() + xAdFormHtml() + '<div class="name" style="margin:10px 2px">تبلیغ‌های جایگاه ویژهٔ اکسپلور</div>'
-          + ((d.explore_ads && d.explore_ads.length) ? filterRows(d.explore_ads).map(xAdRow).join('') : '<div class="card meta">تبلیغی در جایگاه ویژه نیست</div>')
-          + '<div class="name" style="margin:10px 2px">سفارش‌های تبلیغ متن بیو</div>'
-          + (d.ads && d.ads.length
-          ? filterRows(d.ads).map(adRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>'
-          : '<div class="card meta">سفارش تبلیغی نیست</div>');
+        // سفارش‌های تبلیغ متن بیو (جدول ads) موقتاً از پنل پنهان شد؛ داده‌ها محفوظ‌اند
+        $('#list').innerHTML = xAdFormHtml() + '<div class="name" style="margin:10px 2px">تبلیغ‌های جایگاه ویژهٔ اکسپلور</div>'
+          + ((d.explore_ads && d.explore_ads.length) ? filterRows(d.explore_ads).map(xAdRow).join('') : '<div class="card meta">تبلیغی در جایگاه ویژه نیست</div>');
       } else {
         $('#list').innerHTML = d.needs.length ? filterRows(d.needs).map(needRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>' : '<div class="card meta">نیازی نیست</div>';
       }

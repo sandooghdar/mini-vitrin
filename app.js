@@ -175,7 +175,7 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'groups', 'register', 'needs', 'account', 'channel', 'need', 'biz', 'explore'];
+  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel', 'need', 'biz', 'explore'];
   function currentView() {
     const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
@@ -302,6 +302,18 @@
       (rows || []).forEach((r) => { state.clicks[String(r.channel_id)] = Number(r.unique_clicks) || 0; });
     } catch (e) { state.clicks = {}; }
     return state.clicks;
+  }
+
+  // نشان پاسخ‌دهی: پاسخ‌های ۱۴ روز گذشتهٔ هر کانال (RPC رایگان، یک بار در نشست)
+  async function loadRespStats() {
+    if (state.respStats) return state.respStats;
+    try {
+      const rows = await rest('rpc/channel_response_stats');
+      const map = {};
+      (rows || []).forEach((r) => { map[String(r.channel_id)] = Number(r.answers_14d) || 0; });
+      state.respStats = map;
+    } catch (e) { state.respStats = {}; }
+    return state.respStats;
   }
 
   // شمار کلیک یکتای یک کانال (از state.clicks که loadClickStats پر می‌کند)
@@ -435,6 +447,10 @@
     const views = clickCount(c.id);
     const pulse = getPulse(c);
     const pulseBadge = `<span class="pulse-badge ${pulse.cls}">${pulse.text}</span>`;
+    const resp = (state.respStats || {})[String(c.id)] || 0;
+    const respBadge = resp >= 3
+      ? `<span class="resp-badge" title="${faDigits(resp)} پاسخ به نیازها در دو هفتهٔ گذشته">${icon('check')} پاسخ‌دهی فعال</span>`
+      : '';
     const vtick = c.eitaa_verified
       ? `<span class="vtick" title="تأییدشده توسط ایتا">${icon('check')}</span>` : '';
     // لوگوی واقعی اگر نبض ثبت کرده باشد؛ وگرنه حرف اول (مثل ویترینم)
@@ -448,7 +464,7 @@
         <div class="ch-avatar" style="background:${cat.color}">${avatar}</div>
         <div class="ch-body">
           <div class="ch-name-row">
-            <span class="ch-name">${esc(c.name)}</span>${vtick}${pulseBadge}
+            <span class="ch-name">${esc(c.name)}</span>${vtick}${pulseBadge}${respBadge}
             ${kindLabel ? `<span class="muted ch-kind">· ${kindLabel}</span>` : ''}
           </div>
           ${(c.description || '').trim() ? `<div class="ch-desc">${esc(c.description.trim().slice(0, 110))}</div>` : ''}
@@ -561,18 +577,28 @@
         .catch(() => { box.innerHTML = ''; });
       return;
     }
-    // پنج کانال برتر بر پایهٔ رأی — اسلایدر خودکار + کشیدنی (خواستهٔ کاربر)
-    const top = [...(state.channels || [])]
-      .filter((c) => c.kind !== 'group')
-      .sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))
-      .slice(0, 5);
-    if (!top.length) { box.innerHTML = '<div class="empty">هنوز کانالی تأیید نشده است</div>'; return; }
-    box.innerHTML = `<div class="feat-track">${top.map(featuredCard).join('')}</div>
-      <div class="feat-dots">${top.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
-    const track = box.querySelector('.feat-track');
-    const dots = box.querySelectorAll('.feat-dots span');
-    bindDots(track, dots);
-    autoSlide(track, top.length, 4000);
+    // برترین‌های این هفته: RPC امتیاز ترکیبی در دیتابیس (رایگان)؛
+    // رأی ۳۰٪ + رشد عضو ۳۰٪ + بازدید ۲۵٪ + تازگی ۱۵٪ با کاهش امتیاز هفتهٔ قبل
+    const paint = (top) => {
+      if (!top.length) { box.innerHTML = '<div class="empty">هنوز کانالی تأیید نشده است</div>'; return; }
+      box.innerHTML = `<div class="feat-track">${top.map(featuredCard).join('')}</div>
+        <div class="feat-dots">${top.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
+      const track = box.querySelector('.feat-track');
+      const dots = box.querySelectorAll('.feat-dots span');
+      bindDots(track, dots);
+      autoSlide(track, top.length, 4000);
+    };
+    rest('rpc/featured_channels').then((rows) => {
+      if (Array.isArray(rows) && rows.length) { paint(rows); return; }
+      throw new Error('empty');
+    }).catch(() => {
+      // جایگزین: پنج کانال برتر بر پایهٔ رأی
+      const top = [...(state.channels || [])]
+        .filter((c) => c.kind !== 'group')
+        .sort((a, b) => (Number(b.votes) || 0) - (Number(a.votes) || 0))
+        .slice(0, 5);
+      paint(top);
+    });
   }
 
   // بازار نیاز در خانه: یک بنر تمام‌عرض در هر اسلاید + نقطه‌های ناوبری (طرح مرجع)
@@ -580,10 +606,17 @@
     const prev = $('#needPreview');
     if (!prev) return;
     const paint = () => {
-      const list = (state.needs || []).slice(0, 3);
-      // اسلاید نخست: بنر تصویری واقعی بازار نیاز (تصویر طراحی‌شدهٔ پروژه)؛ بعدش کارت نیازها
-      const slides = [`<div class="need-slide"><img class="need-slide__banner" src="assets/needs-banner.jpg" alt="بازار نیاز"></div>`]
-        .concat(list.map((n) => `<div class="need-slide">${needCard(n)}</div>`));
+      const all = state.needs || [];
+      const today = new Date().toISOString().slice(0, 10);
+      const todayCount = all.filter((n) => (n.created_at || '').slice(0, 10) === today).length;
+      const latest = all[0];
+      // اسلاید نخست: «امروز در بازار نیاز» به‌جای بنر ثابت؛ بعدش کارت نیازها
+      const slides = [`<div class="need-slide"><div class="today-card">
+          <div class="today-card__title">امروز در بازار نیاز</div>
+          <div class="today-card__sub">${todayCount ? faDigits(todayCount) + ' نیاز تازه امروز ثبت شده' : 'امروز هنوز نیازی ثبت نشده'}${latest ? ` — آخرین: ${esc((latest.title || '').slice(0, 40))}` : ''}</div>
+          <a class="today-card__link" href="#needs">رفتن به بازار نیاز ←</a>
+        </div></div>`]
+        .concat(all.slice(0, 3).map((n) => `<div class="need-slide">${needCard(n)}</div>`));
       prev.innerHTML = `<div class="feat-track need-track">${slides.join('')}</div>
         <div class="feat-dots">${slides.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
       const track = prev.querySelector('.feat-track');
@@ -610,14 +643,33 @@
     return list;
   }
 
+  // چیپ نوع در تب کانال‌ها (چهارتبی: کانال/گروه/کسب‌وکار)
+  function renderTypeChips() {
+    const box = $('#typeChips');
+    if (!box) return;
+    const t = state.ctype || 'channel';
+    const opts = [['channel', 'کانال‌ها'], ['group', 'گروه‌ها'], ['business', 'کسب‌وکارها']];
+    box.innerHTML = opts.map(([k, label]) =>
+      `<button class="cat-chip ${t === k ? 'active' : ''}" data-ctype="${k}">${label}</button>`
+    ).join('');
+  }
+
   function renderCats() {
     const box = $('#catList');
     if (!state.channels) { box.innerHTML = '<div class="loading">در حال بارگذاری…</div>'; return; }
-    // تب دسته‌ها فقط کانال‌ها است؛ گروه‌ها تب جداگانه دارند (خواستهٔ کاربر)
-    const list = filteredChannels().filter((c) => c.kind !== 'group');
+    const t = state.ctype || 'channel';
+    // کسب‌وکارها با کارت خودشان (تصویر + دسته راست + محل چپ)
+    if (t === 'business') {
+      const list = state.businesses || [];
+      box.innerHTML = list.length
+        ? list.map(bizCard).join('')
+        : '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>';
+      return;
+    }
+    const list = filteredChannels().filter((c) => t === 'group' ? c.kind === 'group' : c.kind !== 'group');
     box.innerHTML = list.length
       ? list.map(channelCard).join('')
-      : '<div class="empty">چیزی پیدا نشد</div>';
+      : `<div class="empty">${t === 'group' ? 'هنوز گروهی ثبت نشده است' : 'چیزی پیدا نشد'}</div>`;
   }
 
   // تب گروه‌ها: فقط گروه‌ها، با همین کارت و چیپ نبض (فعال/راکد/…)
@@ -679,6 +731,30 @@
     const track = $('#bizList').querySelector('.biz-slider');
     bindDots(track, $('#bizList').querySelectorAll('.feat-dots span'));
     autoSlide(track, top.length, 5000);
+  }
+
+  // ویترین هفته در خانه: کسب‌وکار هفته با داستانش (چرخش هفتگی bizOfWeek)
+  function renderWeek() {
+    const box = $('#weekBox');
+    if (!box) return;
+    const paint = () => {
+      const list = state.businesses || [];
+      if (!list.length) { box.innerHTML = '<div class="empty">هنوز کسب‌وکاری ثبت نشده است</div>'; return; }
+      const withText = list.filter((b) => (b.text || '').trim());
+      const b = bizOfWeek(withText.length ? withText : list);
+      box.innerHTML = `
+        <div class="week-card">
+          <div class="week-card__head">
+            <span class="week-card__badge">کسب‌وکار هفته</span>
+            <span class="week-card__name">${esc(b.name)}</span>
+          </div>
+          ${(b.text || '').trim() ? `<div class="week-card__text">${esc(b.text.trim().slice(0, 220))}</div>` : ''}
+          ${b.link ? `<a class="today-card__link" href="${esc(b.link)}" target="_blank" rel="noopener">مشاهده در ایتا ←</a>` : ''}
+        </div>`;
+    };
+    if (state.businesses) paint();
+    else loadBusinesses().then(() => { if (currentView() === 'home') paint(); })
+      .catch(() => { box.innerHTML = ''; });
   }
 
   // کارت تصویری کسب‌وکار (گام نمونهٔ مرجع): تصویر بالا، نام و دسته پایین.
@@ -746,7 +822,7 @@
           <div class="biz-card__name">${esc(b.name)}</div>
           <div class="biz-card__row">
             <span class="biz-card__cat" style="color:${color}">${icon(cat ? cat.icon : 'store')} ${label}</span>
-            ${(b.location || '').trim() ? `<span class="biz-card__loc">${icon('pin')} ${esc(b.location.trim())}</span>` : ''}
+            ${(b.city || b.location || '').trim() ? `<span class="biz-card__loc">${icon('pin')} ${esc((b.city || b.location || '').trim())}</span>` : ''}
           </div>
         </div>
       </div>`;
@@ -1203,7 +1279,7 @@
     cards.forEach((c) => xpAdObserver.observe(c));
   }
 
-  // شیت راهنمای اکسپلور: همان متن دو کارت قبلی، تمیز و هایلایت‌شده
+  // شیت راهنمای تازه‌ها: همان متن دو کارت قبلی، تمیز و هایلایت‌شده
   function openXpHelp() {
     const old = document.querySelector('.share-sheet');
     if (old) old.remove();
@@ -1212,9 +1288,9 @@
     sheet.innerHTML = `
       <div class="share-sheet__back"></div>
       <div class="share-sheet__panel">
-        <div class="share-sheet__title">راهنمای اکسپلور</div>
+        <div class="share-sheet__title">راهنمای تازه‌ها</div>
         <div class="xp-help-body">
-          <div class="xp-help-li">${icon('clock')}<p><b>اکسپلور پست‌ها</b> — آخرین پست‌های کانال‌های عضو مینی ویترین؛ <mark>جمع‌آوری خودکار</mark> پست‌های منتخب کانال‌های عضو.</p></div>
+          <div class="xp-help-li">${icon('clock')}<p><b>تازه‌ها</b> — آخرین پست‌های کانال‌های عضو مینی ویترین؛ <mark>جمع‌آوری خودکار</mark> پست‌های منتخب کانال‌های عضو.</p></div>
           <div class="xp-help-li">${icon('star')}<p>پست‌های نشان‌دارِ <mark>«برترین تعامل»</mark> بر اساس تعامل واقعی کاربران (<mark>بازدید، لایک، ذخیره</mark>) صدرنشین می‌شوند — <mark>هر کانال با هر تعداد فالوور</mark> شانس دیده‌شدن دارد.</p></div>
           <div class="xp-help-li">${icon('eye')}<p>بازدید پست‌ها با <mark>اسکرول</mark> شمرده می‌شود و تپ روی «مشاهده»، لایک و ذخیره هم در نمرهٔ تعامل می‌آید.</p></div>
         </div>
@@ -1304,7 +1380,7 @@
     // ذخیرهٔ پست در بوکمارک‌های پروفایل هم ثبت می‌شود (مثل کانال/کسب‌وکار/نیاز)
     if (act === 'save') {
       const r = (xpCache || []).find((x) => x.id === pid);
-      const title = r ? String(r.text || '').trim().slice(0, 80) || 'پست اکسپلور' : 'پست اکسپلور';
+      const title = r ? String(r.text || '').trim().slice(0, 80) || 'پست تازه‌ها' : 'پست تازه‌ها';
       toggleBookmark('post', pid, title).catch(() => {});
     }
     // بدون رندر دوباره: جایگاه کارت‌ها ثابت می‌ماند و فقط دکمه و عددش عوض می‌شود.
@@ -1356,10 +1432,10 @@
       renderFeatured();
       renderCatChips();
       renderBusinesses();
+      renderWeek();
       renderNeedPreview();
     }
-    if (v === 'cats') { renderCatChips(); renderCats(); updateVotePill(); }
-    if (v === 'groups') { renderCatChips(); renderGroups(); }
+    if (v === 'cats') { renderTypeChips(); renderCatChips(); renderCats(); updateVotePill(); }
     if (v === 'explore') { renderExplore(); }
     if (v === 'needs') { renderNeedForm(); renderNeedChips(); renderNeeds(); }
     if (v === 'account') renderAccount();
@@ -1439,6 +1515,17 @@
           <button class="btn-primary" id="logoutBtn">خروج</button>
         </div>
         <div class="section">
+          <div class="section-head"><h2>دعوت از دیگران</h2></div>
+          <div class="week-card">
+            <div class="week-card__head">
+              <span class="week-card__badge">دعوت‌نامهٔ آماده</span>
+              <span class="week-card__name">به کانالت ویترین بده</span>
+            </div>
+            <div class="week-card__text">کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند. متن و لینک آماده است؛ فقط بفرست.</div>
+            <button class="btn-primary" id="inviteBtn" type="button" style="width:100%">فرستادن دعوت‌نامه</button>
+          </div>
+        </div>
+        <div class="section">
           <div class="section-head"><h2>نیازهای من</h2></div>
           <div id="myNeedsBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>
@@ -1451,6 +1538,13 @@
           <div id="myBookmarksBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
+      $('#inviteBtn').onclick = () => {
+        const url = location.origin + location.pathname;
+        const text = 'کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند!';
+        if (navigator.share) {
+          navigator.share({ title: 'ویترین مینی', text, url }).catch((e) => { if (e && e.name !== 'AbortError') openShareSheet(text, url); });
+        } else openShareSheet(text, url);
+      };
       // نیازهای من: خواندن مستقیم از REST (رایگان، صفر invocation)
       try {
         const uid = encodeURIComponent(s.user.id);
@@ -1520,12 +1614,30 @@
           <h2>حساب کاربری</h2>
           <p class="muted">ورود بدون شماره و بدون پیامک، مستقیم با هویت ایتا.</p>
           <button class="btn-primary" id="loginBtn">ورود با ایتا</button>
+        </div>
+        <div class="section">
+          <div class="section-head"><h2>دعوت از دیگران</h2></div>
+          <div class="week-card">
+            <div class="week-card__head">
+              <span class="week-card__badge">دعوت‌نامهٔ آماده</span>
+              <span class="week-card__name">به کانالت ویترین بده</span>
+            </div>
+            <div class="week-card__text">کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند. متن و لینک آماده است؛ فقط بفرست.</div>
+            <button class="btn-primary" id="inviteBtn" type="button" style="width:100%">فرستادن دعوت‌نامه</button>
+          </div>
         </div>`;
       $('#loginBtn').onclick = async () => {
         try {
           await window.VMiniAuth.loginWithInitData(window.VMiniAuth.eitaaInitData());
           renderAccount(); toast('خوش آمدی!');
         } catch (e) { toast(e.message || 'ورود ناموفق بود'); }
+      };
+      $('#inviteBtn').onclick = () => {
+        const url = location.origin + location.pathname;
+        const text = 'کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند!';
+        if (navigator.share) {
+          navigator.share({ title: 'ویترین مینی', text, url }).catch((e2) => { if (e2 && e2.name !== 'AbortError') openShareSheet(text, url); });
+        } else openShareSheet(text, url);
       };
       return;
     }
@@ -1599,6 +1711,7 @@
     const category = $('#regCat').value;
     const link = $('#regLink').value.trim();
     const description = $('#regDesc').value.trim() || null;
+    const city = $('#regCity') ? $('#regCity').value : null;
     if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
     // خواستهٔ کاربر ۰.۳۱: فعلاً فقط لینک ایتا پذیرفته می‌شود (لینک دیگر برای بعد)
     if (!/^https:\/\/(www\.)?(eitaa\.com|eitaa\.me)\/\S+/i.test(link)) {
@@ -1610,6 +1723,7 @@
     try {
       const verifyCode = generateVerifyCode();
       const row = { name, kind, category, link, description, verify_code: verifyCode };
+      if (kind === 'business' && city) row.city = city; // فیلد استان/شهر (پایلوت اصفهان/کاشان)
       if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
@@ -1774,6 +1888,14 @@
     }
   });
 
+  // چیپ نوع در تب کانال‌ها (کانال/گروه/کسب‌وکار)
+  $('#typeChips').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-ctype]');
+    if (!chip) return;
+    state.ctype = chip.dataset.ctype || 'channel';
+    renderTypeChips(); renderCats();
+  });
+
   $('#searchInput').addEventListener('input', (e) => {
     state.q = e.target.value;
     if (currentView() !== 'cats') navigate('cats');
@@ -1900,14 +2022,49 @@
   function syncVSelect(sel) { if (sel && sel._vselSync) sel._vselSync(); }
   function enhanceSelectById(id) { enhanceSelect(document.getElementById(id)); }
 
+  // ── شیت خوش‌آمد سه‌مرحله‌ای (فقط اولین ورود) ──
+  function maybeWelcome() {
+    let seen = false;
+    try { seen = localStorage.getItem('vmini_welcome') === '1'; } catch (e) {}
+    if (seen) return;
+    const el = $('#welcomeSheet');
+    if (!el) return;
+    const steps = [
+      { t: 'به ویترین مینی خوش آمدی', x: 'اینجا ویترین کانال‌ها، گروه‌ها و کسب‌وکارهای شهر است؛ هر چیزی که لازم داری یک‌جا پیدا می‌کنی.' },
+      { t: 'چه کارهایی می‌توانی بکنی؟', x: 'کانال و کسب‌وکار پیدا کن، در بازار نیاز چیزی که می‌خواهی را بگو، و در «تازه‌ها» آخرین پست‌ها را ببین.' },
+      { t: 'شروع کن!', x: 'از جست‌وجو شروع کن یا با دکمهٔ + چیزی ثبت کن. اگر کانال یا کسب‌وکاری داری، خودت را معرفی کن.' },
+    ];
+    let step = 0;
+    const paint = () => {
+      $('#wsStep').textContent = `گام ${faDigits(step + 1)} از ${faDigits(3)}`;
+      $('#wsTitle').textContent = steps[step].t;
+      $('#wsText').textContent = steps[step].x;
+      $('#wsDots').innerHTML = steps.map((_, i) => `<span class="${i === step ? 'on' : ''}"></span>`).join('');
+      $('#wsNext').textContent = step === 2 ? 'شروع کنیم' : 'بعدی';
+    };
+    const done = () => {
+      try { localStorage.setItem('vmini_welcome', '1'); } catch (e) {}
+      el.hidden = true;
+    };
+    $('#wsNext').addEventListener('click', () => { if (step < 2) { step++; paint(); } else done(); });
+    $('#wsSkip').addEventListener('click', done);
+    $('#wsBack').addEventListener('click', done);
+    paint();
+    el.hidden = false;
+  }
+
   // ── شروع ──
   $('#regCat').innerHTML = Object.entries(CFG.CATEGORIES)
     .map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
   enhanceSelectById('regType');
   enhanceSelectById('regCat');
+  enhanceSelectById('regCity');
   renderSlides();
   renderBusinesses();
   render();
+  maybeWelcome();
+  // نشان پاسخ‌دهی: یک فراخوانی رایگان در هر بازدید
+  loadRespStats().then(() => { if (currentView() === 'cats') renderCats(); }).catch(() => {});
   // هم‌گام‌سازی نشست با اکانت فعال ایتا (اگر داخل برنامک اکانت عوض شده باشد)
   window.VMiniAuth.syncEitaaSession().then(() => { if (currentView() === 'account') renderAccount(); }).catch(() => {});
   // واکشی اولیه — هر داده فقط یک‌بار در هر بازدید

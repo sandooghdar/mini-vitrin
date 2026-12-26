@@ -164,6 +164,29 @@
   .biz-card__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
   .biz-card__loc { font-size: 11px; font-weight: 600; color: #6B7280; display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .biz-card__loc svg { width: 12px; height: 12px; flex: none; }
+  /* ویترین هفته + امروز در بازار نیاز + نشان پاسخ‌دهی + شیت خوش‌آمد */
+  .week-card { background: #fff; border: 1px solid var(--hairline, #E5E7EB); border-radius: 16px; padding: 14px; }
+  .week-card__head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .week-card__badge { font-size: 10.5px; font-weight: 800; color: #B45309; background: #FEF3C7; border-radius: 999px; padding: 3px 9px; }
+  .week-card__name { font-size: 14.5px; font-weight: 800; }
+  .week-card__text { font-size: 12.5px; color: #4B5563; line-height: 1.9; margin: 4px 0 10px; }
+  .today-card { background: #fff; border: 1px solid var(--hairline, #E5E7EB); border-radius: 16px; padding: 14px; }
+  .today-card__title { font-size: 13.5px; font-weight: 800; margin-bottom: 4px; }
+  .today-card__sub { font-size: 12px; color: #6B7280; line-height: 1.8; }
+  .today-card__link { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 800; color: #0F766E; }
+  .resp-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; color: #047857; background: #D1FAE5; border-radius: 999px; padding: 2px 7px; }
+  .resp-badge svg { width: 11px; height: 11px; }
+  .welcome-sheet { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
+  .welcome-sheet__back { position: absolute; inset: 0; background: rgba(15, 23, 42, .55); }
+  .welcome-sheet__panel { position: relative; width: 100%; max-width: 480px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px 18px 26px; }
+  .welcome-sheet__step { font-size: 11px; font-weight: 800; color: #0F766E; }
+  .welcome-sheet__title { font-size: 17px; font-weight: 800; margin: 6px 0 8px; }
+  .welcome-sheet__text { font-size: 13px; color: #4B5563; line-height: 2; }
+  .welcome-sheet__dots { display: flex; gap: 5px; margin: 14px 0; }
+  .welcome-sheet__dots span { width: 7px; height: 7px; border-radius: 999px; background: #E5E7EB; }
+  .welcome-sheet__dots span.on { background: #0F766E; }
+  .welcome-sheet__row { display: flex; gap: 8px; }
+  .welcome-sheet__row .btn-primary { flex: 1; }
 
   /* ── اکسپلور پست‌ها ── */
   .xp-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
@@ -870,7 +893,7 @@
     <div class="quick-row">
       <a class="quick-card quick-card--blue" href="#explore">
         <span class="quick-card__box"><svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="17" stroke="#FFFFFF" stroke-width="3.5" fill="none"/><path d="M31 17l-4.4 9.6L17 31l4.4-9.6z" fill="#FFFFFF"/></svg></span>
-        <span class="quick-card__txt"><b>اکسپلور پست‌ها</b><small>آخرین پست‌های کانال‌های عضو، خودکار</small></span>
+        <span class="quick-card__txt"><b>تازه‌ها</b><small>آخرین پست‌های کانال‌های عضو، خودکار</small></span>
         <span class="quick-card__arrow"><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12H19"/><path d="M13 6L19 12L13 18"/></svg></span>
       </a>
     </div>
@@ -886,7 +909,7 @@
          با بازکردن این نمایش دوباره فعال می‌شود -->
     <div class="slides" id="slides" hidden></div>
     <div class="section">
-      <div class="section-head"><h2><span class="sec-ico sec-ico--crown"><svg viewBox="0 0 24 24"><path d="M3 17 5 7l5 4 2-6 2 6 5-4 2 10Z"/><path d="M5 20h14"/></svg></span>کانال منتخب</h2><a href="#cats">همهٔ کانال‌ها ←</a></div>
+      <div class="section-head"><h2><span class="sec-ico sec-ico--crown"><svg viewBox="0 0 24 24"><path d="M3 17 5 7l5 4 2-6 2 6 5-4 2 10Z"/><path d="M5 20h14"/></svg></span>برترین‌های این هفته</h2><a href="#cats">همهٔ کانال‌ها ←</a></div>
       <div id="featuredBox"></div>
     </div>
     <div class="section">
@@ -898,31 +921,25 @@
       <div id="bizList"></div>
     </div>
     <div class="section">
+      <div class="section-head"><h2><span class="sec-ico sec-ico--store"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6c0 5 3.8 9.3 9 10 5.2-.7 9-5 9-10V6l-9-4Z"/><path d="m9 12 2 2 4-4"/></svg></span>ویترین هفته</h2></div>
+      <div id="weekBox"></div>
+    </div>
+    <div class="section">
       <div class="section-head"><h2><span class="sec-ico sec-ico--mega"><svg viewBox="0 0 24 24"><path d="M3 11v3a1 1 0 0 0 1 1h2l4 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M14 8a5 5 0 0 1 0 8"/><path d="M17 5a9 9 0 0 1 0 14"/></svg></span>بازار نیاز</h2><a href="#needs">همهٔ نیازها ←</a></div>
       <div id="needPreview"></div>
     </div>
   </section>
 
-  <!-- دسته‌ها -->
+  <!-- کانال‌ها (چهارتبی: کانال، گروه و کسب‌وکار با چیپ نوع) -->
   <section id="view-cats" hidden>
     <div class="section">
       <div class="section-head">
         <h2>کانال‌ها</h2>
         <span class="vote-pill" id="votePill" title="سهم رأی امروز (۳ کانال)"></span>
       </div>
+      <div class="cat-chips" id="typeChips"></div>
       <div class="cat-chips" id="catChips"></div>
       <div id="catList" style="margin-top:12px"></div>
-    </div>
-  </section>
-
-  <!-- گروه‌ها (تب جداگانه؛ گروه‌ها با کانال‌ها مخلوط نمی‌شوند) -->
-  <section id="view-groups" hidden>
-    <div class="section">
-      <div class="section-head">
-        <h2>گروه‌ها</h2>
-      </div>
-      <div class="cat-chips"></div>
-      <div id="groupList" style="margin-top:12px"></div>
     </div>
   </section>
 
@@ -951,6 +968,21 @@
         </select>
         <label for="regCat">دسته‌بندی</label>
         <select id="regCat"></select>
+        <label for="regCity">شهر</label>
+        <select id="regCity">
+          <option value="کاشان" selected>کاشان</option>
+          <option value="اصفهان">اصفهان</option>
+          <option value="نجف‌آباد">نجف‌آباد</option>
+          <option value="آران و بیدگل">آران و بیدگل</option>
+          <option value="گلپایگان">گلپایگان</option>
+          <option value="خمینی‌شهر">خمینی‌شهر</option>
+          <option value="شاهین‌شهر">شاهین‌شهر</option>
+          <option value="فولادشهر">فولادشهر</option>
+          <option value="مبارکه">مبارکه</option>
+          <option value="نائین">نائین</option>
+          <option value="قهرود">قهرود</option>
+          <option value="جوشقان و کامو">جوشقان و کامو</option>
+        </select>
         <label for="regLink">لینک ایتا</label>
         <input id="regLink" required type="url" placeholder="https://eitaa.com/…" title="فعلاً فقط لینک ایتا (eitaa.com یا eitaa.me)">
         <p class="hint">فعلاً فقط لینک ایتا پذیرفته می‌شود؛ لینک‌های دیگر بعداً.</p>
@@ -982,7 +1014,7 @@
   <section id="view-explore" hidden>
     <div class="section">
       <div class="xp-topbar">
-        <h2 class="xp-title">اکسپلور</h2>
+        <h2 class="xp-title">تازه‌ها</h2>
         <button id="xpHelpBtn" class="xp-help-btn" type="button">راهنما</button>
       </div>
       <div id="xpChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
@@ -1007,13 +1039,26 @@
   </section>
 </div>
 
-<!-- نوار ناوبری: خانه، دسته‌ها، [ثبت کانال]، بازار نیاز، حساب -->
+<!-- شیت خوش‌آمد سه‌مرحله‌ای (فقط اولین ورود) -->
+<div id="welcomeSheet" class="welcome-sheet" hidden>
+  <div class="welcome-sheet__back" id="wsBack"></div>
+  <div class="welcome-sheet__panel">
+    <div class="welcome-sheet__step" id="wsStep"></div>
+    <div class="welcome-sheet__title" id="wsTitle"></div>
+    <div class="welcome-sheet__text" id="wsText"></div>
+    <div class="welcome-sheet__dots" id="wsDots"></div>
+    <div class="welcome-sheet__row">
+      <button class="btn-ghost" id="wsSkip" type="button">رد کردن</button>
+      <button class="btn-primary" id="wsNext" type="button">بعدی</button>
+    </div>
+  </div>
+</div>
+
+<!-- نوار ناوبری: خانه، کانال‌ها، [ثبت]، بازار نیاز، حساب -->
 <nav class="navbar">
   <button class="nav-item" data-view="home"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/></svg></span>خانه</button>
-  <button class="nav-item" data-view="cats"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg></span>دسته‌ها</button>
-  <button class="nav-item" data-view="groups"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><circle cx="16.5" cy="10" r="2.4"/><path d="M3.5 19c.6-3.4 2.9-5.3 5.5-5.3s4.9 1.9 5.5 5.3"/><path d="M14.8 18.6c.4-2.1 1.6-3.4 3.2-3.4 1.4 0 2.6 1 3.1 2.9"/></svg></span>گروه‌ها</button>
+  <button class="nav-item" data-view="cats"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg></span>کانال‌ها</button>
   <button class="nav-item nav-center" data-view="register"><span class="fab"><svg viewBox="0 0 24 24" style="width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg></span>ثبت</button>
-  <button class="nav-item" data-view="biz"><span class="ni"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.2 11.2a1.5 1.5 0 0 1-1.5 1.3H6.7a1.5 1.5 0 0 1-1.5-1.3Z"/><path d="M8.5 9V6.5A3.5 3.5 0 0 1 12 3a3.5 3.5 0 0 1 3.5 3.5V9"/></svg></span>کسب‌وکار</button>
   <button class="nav-item" data-view="needs"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6"/><circle cx="9.5" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/></svg></span>بازار نیاز</button>
   <button class="nav-item" data-view="account"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg></span>حساب</button>
 </nav>
@@ -1023,6 +1068,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>
