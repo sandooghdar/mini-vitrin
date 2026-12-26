@@ -166,6 +166,8 @@ Deno.serve(async (req) => {
         icon: "store",
         link,
         category: sub.category || null,
+        city: sub.city || null,
+        contact: sub.contact || null,
         status: "approved",
       });
       return row ? { table: "businesses", row } : null;
@@ -368,6 +370,8 @@ Deno.serve(async (req) => {
             icon: "store",
             link,
             category: s.category || null,
+            city: s.city || null,
+            contact: s.contact || null,
             status: "approved",
           });
           created++;

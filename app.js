@@ -1725,7 +1725,7 @@
     const category = $('#regCat').value;
     const link = $('#regLink').value.trim();
     const description = $('#regDesc').value.trim() || null;
-    const city = $('#regCity') ? $('#regCity').value : null;
+    const city = (typeof placeState !== 'undefined' && placeState.city) ? placeState.city : null;
     const contact = $('#regContact') ? $('#regContact').value.trim() : null;
     if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
     // خواستهٔ کاربر ۰.۳۱: فعلاً فقط لینک ایتا پذیرفته می‌شود (لینک دیگر برای بعد)
@@ -2078,7 +2078,46 @@
     .map(([k, c]) => `<option value="${k}">${c.label}</option>`).join('');
   enhanceSelectById('regType');
   enhanceSelectById('regCat');
-  enhanceSelectById('regCity');
+  // ── انتخابگر بومی استان و شهر (شیت پایین، ساختار استانی + جست‌وجو) ──
+  const placeState = { province: 'اصفهان', city: 'کاشان' };
+  let placeLevel = 'province';
+  const placeBtn = $('#regPlaceBtn');
+  function updatePlaceBtn() { const v = $('#regPlaceVal'); if (v) v.textContent = placeState.city ? `${placeState.province} › ${placeState.city}` : 'انتخاب استان و شهر'; }
+  function renderPlaceList() {
+    const list = $('#placeList'); if (!list) return;
+    const q = (($('#placeSearch') && $('#placeSearch').value) || '').trim();
+    const data = window.IRAN_DATA || [];
+    if (placeLevel === 'province') {
+      $('#placeTitle').textContent = 'انتخاب استان';
+      $('#placeSearch').placeholder = 'جست‌وجوی استان…';
+      const items = data.map(p => p.province).filter(n => n.includes(q)).sort((a, b) => a.localeCompare(b, 'fa'));
+      list.innerHTML = items.length
+        ? items.map(n => `<button type="button" class="place-item" data-prov="${esc(n)}">${esc(n)}<span class="place-item__chev">‹</span></button>`).join('')
+        : '<div class="place-empty">استانی پیدا نشد</div>';
+    } else {
+      const prov = data.find(p => p.province === placeState.province);
+      $('#placeTitle').textContent = `شهرهای ${placeState.province}`;
+      $('#placeSearch').placeholder = 'جست‌وجوی شهر…';
+      const items = ((prov && prov.cities) || []).filter(n => n.includes(q)).sort((a, b) => a.localeCompare(b, 'fa'));
+      const back = '<button type="button" class="place-item place-item--back" data-back="1">همهٔ استان‌ها</button>';
+      list.innerHTML = back + (items.length
+        ? items.map(n => `<button type="button" class="place-item${n === placeState.city ? ' on' : ''}" data-city="${esc(n)}">${esc(n)}${n === placeState.city ? '<span class="place-item__check">✓</span>' : ''}</button>`).join('')
+        : '<div class="place-empty">شهری با این نام پیدا نشد</div>');
+    }
+  }
+  function closePlaceSheet() { const s = $('#placeSheet'); if (s) s.hidden = true; }
+  if (placeBtn) {
+    placeBtn.addEventListener('click', () => { const s = $('#placeSheet'); if (s) { placeLevel = placeState.province ? 'city' : 'province'; s.hidden = false; renderPlaceList(); } });
+    $('#placeBack').addEventListener('click', closePlaceSheet);
+    $('#placeSearch').addEventListener('input', renderPlaceList);
+    $('#placeList').addEventListener('click', (e) => {
+      const b = e.target.closest('.place-item'); if (!b) return;
+      if (b.dataset.back) { placeLevel = 'province'; $('#placeSearch').value = ''; renderPlaceList(); return; }
+      if (b.dataset.prov) { placeState.province = b.dataset.prov; placeState.city = null; placeLevel = 'city'; $('#placeSearch').value = ''; renderPlaceList(); updatePlaceBtn(); return; }
+      if (b.dataset.city) { placeState.city = b.dataset.city; closePlaceSheet(); updatePlaceBtn(); }
+    });
+    updatePlaceBtn();
+  }
   renderSlides();
   renderBusinesses();
   render();

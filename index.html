@@ -526,6 +526,25 @@
   }
   .share-sheet__opt svg { width: 16px; height: 16px; }
   .share-sheet__close { justify-content: center; color: var(--muted); border-style: dashed; }
+  /* شیت بومی انتخاب استان و شهر (ساختار استانی با زیرمجموعهٔ شهرها + جست‌وجو) */
+  .place-sheet { position: fixed; inset: 0; z-index: 95; }
+  .place-sheet[hidden] { display: none; }
+  .place-sheet__back { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); }
+  .place-sheet__panel { position: absolute; bottom: 0; left: 0; right: 0; margin: 0 auto; max-width: 480px; background: #fff; border-radius: 20px 20px 0 0; padding: 16px 16px 24px; display: flex; flex-direction: column; max-height: 72vh; }
+  .place-sheet__title { font-size: 13px; font-weight: 800; color: var(--muted); text-align: right; padding: 2px 4px 8px; }
+  .place-sheet__search { width: 100%; padding: 10px 12px; border: 1px solid var(--hairline, #E5E7EB); border-radius: 10px; font: inherit; font-size: 14px; margin-bottom: 8px; box-sizing: border-box; }
+  .place-sheet__search:focus { outline: none; border-color: #0F766E; }
+  .place-sheet__list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+  .place-item { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: right; background: none; border: 0; border-radius: 10px; padding: 11px 10px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink, #1B1F2E); cursor: pointer; min-height: 44px; }
+  .place-item:active { background: #F3F4F6; }
+  .place-item.on { color: #0F766E; font-weight: 800; }
+  .place-item--back { color: var(--muted, #6B7280); font-weight: 700; border-bottom: 1px solid var(--hairline, #E5E7EB); border-radius: 0; margin-bottom: 4px; }
+  .place-item__chev { color: #9CA3AF; }
+  .place-item__check { font-weight: 800; }
+  .place-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 16px 0; }
+  /* دکمهٔ نمایش استان و شهر در فرم ثبت */
+  .place-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 11px 12px; border: 1px solid var(--hairline, #E5E7EB); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink, #1B1F2E); cursor: pointer; min-height: 44px; }
+  .place-btn svg { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
   .biz-week { margin: 14px 16px 4px; }
   .biz-week__badge {
     display: inline-flex; align-items: center; gap: 6px;
@@ -979,21 +998,11 @@
         <label for="regCat">دسته‌بندی</label>
         <select id="regCat"></select>
         <div id="bizFields" hidden>
-          <label for="regCity">شهر</label>
-          <select id="regCity">
-            <option value="کاشان" selected>کاشان</option>
-            <option value="اصفهان">اصفهان</option>
-            <option value="نجف‌آباد">نجف‌آباد</option>
-            <option value="آران و بیدگل">آران و بیدگل</option>
-            <option value="گلپایگان">گلپایگان</option>
-            <option value="خمینی‌شهر">خمینی‌شهر</option>
-            <option value="شاهین‌شهر">شاهین‌شهر</option>
-            <option value="فولادشهر">فولادشهر</option>
-            <option value="مبارکه">مبارکه</option>
-            <option value="نائین">نائین</option>
-            <option value="قهرود">قهرود</option>
-            <option value="جوشقان و کامو">جوشقان و کامو</option>
-          </select>
+          <label for="regPlaceBtn">استان و شهر</label>
+          <button type="button" id="regPlaceBtn" class="place-btn">
+            <span id="regPlaceVal">اصفهان › کاشان</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
           <label for="regContact">آیدی تماس (ایتا)</label>
           <input id="regContact" maxlength="60" placeholder="مثلاً @myid یا شمارهٔ تماس" dir="auto">
           <p class="hint">این آیدی بعد از کلیک روی کارت کسب‌وکارت نمایش داده می‌شود.</p>
@@ -1055,6 +1064,14 @@
 </div>
 
 <!-- شیت خوش‌آمد سه‌مرحله‌ای (فقط اولین ورود) -->
+<div id="placeSheet" class="place-sheet" hidden>
+  <div class="place-sheet__back" id="placeBack"></div>
+  <div class="place-sheet__panel">
+    <div class="place-sheet__title" id="placeTitle">انتخاب استان و شهر</div>
+    <input id="placeSearch" class="place-sheet__search" placeholder="جست‌وجو…" dir="rtl" autocomplete="off">
+    <div id="placeList" class="place-sheet__list"></div>
+  </div>
+</div>
 <div id="welcomeSheet" class="welcome-sheet" hidden>
   <div class="welcome-sheet__back" id="wsBack"></div>
   <div class="welcome-sheet__panel">
@@ -1083,6 +1100,7 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
+<script src="iran-cities.js?v=46"></script>
 <script src="app.js?v=46"></script>
 </body>
 </html>
