@@ -1160,6 +1160,8 @@
             <div class="xp-ad__info">
               <b>${esc(a.title)}</b>
               <span class="xp-ad__badge">${icon('star')} جایگاه ویژه</span>
+              ${a.descr ? `<span class="xp-ad__desc">${esc(a.descr)}</span>` : ''}
+              ${a.members ? `<span class="xp-ad__members"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="10" cy="8" r="3.2"/><path d="M19 19v-1.2a3.2 3.2 0 0 0-2.4-3"/><path d="M14.8 5.2a3.2 3.2 0 0 1 0 5.6"/></svg> ${faDigits(fmtMembers(a.members))} عضو</span>` : ''}
             </div>
             <span class="xp-ad__views">${icon('eye')} ${faDigits(fmtMembers(a.views || 0))} بازدید</span>
           </div>
