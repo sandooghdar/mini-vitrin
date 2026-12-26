@@ -545,6 +545,10 @@
   /* دکمهٔ نمایش استان و شهر در فرم ثبت */
   .place-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 11px 12px; border: 1px solid var(--hairline, #E5E7EB); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink, #1B1F2E); cursor: pointer; min-height: 44px; }
   .place-btn svg { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
+  /* ورودی عکس کسب‌وکار */
+  .photo-input { width: 100%; font: inherit; font-size: 13px; padding: 9px 10px; border: 1px dashed var(--hairline, #E5E7EB); border-radius: 10px; background: #fff; box-sizing: border-box; }
+  .photo-prev { width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; margin-top: 8px; display: block; }
+  .photo-prev[hidden] { display: none; }
   .biz-week { margin: 14px 16px 4px; }
   .biz-week__badge {
     display: inline-flex; align-items: center; gap: 6px;
@@ -1006,6 +1010,10 @@
           <label for="regContact">آیدی تماس (ایتا)</label>
           <input id="regContact" maxlength="60" placeholder="مثلاً @myid یا شمارهٔ تماس" dir="auto">
           <p class="hint">این آیدی بعد از کلیک روی کارت کسب‌وکارت نمایش داده می‌شود.</p>
+          <label for="regPhoto">عکس کسب‌وکار (اختیاری)</label>
+          <input id="regPhoto" type="file" accept="image/*" class="photo-input">
+          <img id="regPhotoPrev" class="photo-prev" hidden alt="پیش‌نمایش عکس">
+          <p class="hint">عکس خودکار کم‌حجم می‌شود؛ حداکثر ۲ مگابایت.</p>
         </div>
         <label for="regLink">لینک ایتا</label>
         <input id="regLink" required type="url" placeholder="https://eitaa.com/…" title="فعلاً فقط لینک ایتا (eitaa.com یا eitaa.me)">
@@ -1100,7 +1108,7 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="iran-cities.js?v=46"></script>
-<script src="app.js?v=46"></script>
+<script src="iran-cities.js?v=47"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>

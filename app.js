@@ -805,7 +805,10 @@
     const body = b.id && Number(b.id) % 2 === 1 ? `<g transform="translate(400,0) scale(-1,1)">${s.body}</g>` : s.body;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${s.g[0]}"/><stop offset="1" stop-color="${s.g[1]}"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>${body}</svg>`;
     const fallback = `data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
-    // عکس واقعی کسب‌وکار (assets/biz/<id>.jpg) اول؛ اگر فایل نبود، تصویرسازی خودکار همان صحنه می‌ماند — بدون تصویر ساختگی یا تکراری
+    // عکس واقعی کسب‌وکار: اول عکس آپلودشدهٔ صاحب کسب‌وکار، بعد assets/biz/<id>.jpg، بعد تصویرسازی خودکار
+    if (b.photo) {
+      return `<img src="${esc(b.photo)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallback}'">`;
+    }
     if (b.id) {
       return `<img src="assets/biz/${b.id}.jpg" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallback}'">`;
     }
@@ -1740,6 +1743,19 @@
       const row = { name, kind, category, link, description, verify_code: verifyCode };
       if (kind === 'business' && city) row.city = city; // فیلد استان/شهر (پایلوت اصفهان/کاشان)
       if (kind === 'business' && contact) row.contact = contact; // آیدی تماس (بعد از کلیک روی کارت دیده می‌شود)
+      // عکس آپلودشده: اول فشرده‌سازی شده، اینجا به Storage می‌رود؛ خطایش ثبت را نمی‌بندد
+      if (kind === 'business' && typeof regPhotoBlob !== 'undefined' && regPhotoBlob) {
+        try {
+          const fname = `biz-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+          const up = await fetch(`${CFG.API_URL}/storage/v1/object/biz-photos/${fname}`, {
+            method: 'POST',
+            headers: { ...HEADERS, 'Content-Type': 'image/jpeg' },
+            body: regPhotoBlob,
+          });
+          if (up.ok) row.photo = `${CFG.API_URL}/storage/v1/object/public/biz-photos/${fname}`;
+          else toast('عکس آپلود نشد؛ بدون عکس ثبت شد');
+        } catch { toast('عکس آپلود نشد؛ بدون عکس ثبت شد'); }
+      }
       if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
@@ -1751,6 +1767,7 @@
       });
       if (res.status === 201) {
         $('#registerForm').reset();
+        if (typeof resetRegPhoto === 'function') resetRegPhoto();
         // جایگاه تبلیغ: متن تبلیغ فعال پنل (یک خواندنی رایگان؛ نبودش خطا نیست)
         try {
           const ads = await rest('ads?select=text&status=eq.active&limit=1');
@@ -2117,6 +2134,46 @@
       if (b.dataset.city) { placeState.city = b.dataset.city; closePlaceSheet(); updatePlaceBtn(); }
     });
     updatePlaceBtn();
+  }
+  // ── عکس کسب‌وکار: انتخاب → فشرده‌سازی (بدون افت محسوس کیفیت) → پیش‌نمایش → آپلود هنگام ثبت ──
+  let regPhotoBlob = null;
+  let regPhotoUrl = null;
+  async function compressImage(file) {
+    const MAX = 1600, Q = 0.85; // بزرگ‌ترین ضلع و کیفیت: تعادل حجم/کیفیت
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', Q));
+  }
+  function resetRegPhoto() {
+    regPhotoBlob = null;
+    if (regPhotoUrl) { try { URL.revokeObjectURL(regPhotoUrl); } catch (e) {} regPhotoUrl = null; }
+    const prev = $('#regPhotoPrev');
+    if (prev) { prev.hidden = true; prev.src = ''; }
+    const inp = $('#regPhoto');
+    if (inp) inp.value = '';
+  }
+  const regPhotoInput = $('#regPhoto');
+  if (regPhotoInput) {
+    regPhotoInput.addEventListener('change', async () => {
+      const f = regPhotoInput.files && regPhotoInput.files[0];
+      if (!f) return;
+      try {
+        const blob = await compressImage(f);
+        if (!blob) return;
+        regPhotoBlob = blob;
+        if (regPhotoUrl) { try { URL.revokeObjectURL(regPhotoUrl); } catch (e) {} }
+        regPhotoUrl = URL.createObjectURL(blob);
+        const prev = $('#regPhotoPrev');
+        prev.src = regPhotoUrl; prev.hidden = false;
+        toast('عکس آماده شد');
+      } catch (e) {
+        toast('این فایل عکس معتبر نیست');
+      }
+    });
   }
   renderSlides();
   renderBusinesses();

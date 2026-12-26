@@ -168,6 +168,7 @@ Deno.serve(async (req) => {
         category: sub.category || null,
         city: sub.city || null,
         contact: sub.contact || null,
+        photo: sub.photo || null,
         status: "approved",
       });
       return row ? { table: "businesses", row } : null;
@@ -372,6 +373,7 @@ Deno.serve(async (req) => {
             category: s.category || null,
             city: s.city || null,
             contact: s.contact || null,
+            photo: s.photo || null,
             status: "approved",
           });
           created++;
@@ -386,7 +388,7 @@ Deno.serve(async (req) => {
       const cols: Record<string, string[]> = {
         channels: ["name", "description"],
         needs: ["title", "description"],
-        businesses: ["name", "text", "city", "contact"],
+        businesses: ["name", "text", "city", "contact", "photo"],
         channel_submissions: ["name", "description"],
         ads: ["title", "contact", "text"],
         explore_ads: ["title", "link", "banner_url", "avatar_url", "target_views", "end_at", "slot"],
