@@ -7,7 +7,7 @@ name: eitaa_pulse
 
 on:
   schedule:
-    - cron: '*/5 * * * *'   # هر پنج دقیقه
+    - cron: '*/6 * * * *'   # هر شش دقیقه
   workflow_dispatch:          # اجرای دستی از تب Actions
 
 permissions:
