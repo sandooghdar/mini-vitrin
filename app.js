@@ -744,7 +744,10 @@
         <div class="biz-card__img">${bizImage(b)}</div>
         <div class="biz-card__body">
           <div class="biz-card__name">${esc(b.name)}</div>
-          <div class="biz-card__cat" style="color:${color}">${icon(cat ? cat.icon : 'store')} ${label}</div>
+          <div class="biz-card__row">
+            <span class="biz-card__cat" style="color:${color}">${icon(cat ? cat.icon : 'store')} ${label}</span>
+            ${(b.location || '').trim() ? `<span class="biz-card__loc">${icon('pin')} ${esc(b.location.trim())}</span>` : ''}
+          </div>
         </div>
       </div>`;
   }
