@@ -1473,7 +1473,7 @@
     if (!b) {
       box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
       try {
-        b = (await rest(`businesses?select=id,name,text,icon,link,category,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
+        b = (await rest(`businesses?select=id,name,text,icon,link,category,city,contact,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
       } catch (e) { /* پیام پایین می‌آید */ }
       if (!b) { box.innerHTML = '<div class="empty">این کسب‌وکار پیدا نشد</div>'; return; }
     }
@@ -1491,6 +1491,15 @@
           </div>
         </div>
         <p class="detail-text">${esc(b.text)}</p>
+        ${b.city ? `<p class="detail-date">${icon('pin')} ${esc(b.city)}</p>` : ''}
+        ${b.contact ? `
+          <div class="detail-contact">
+            <span class="detail-contact__label">${icon('chat')} راه ارتباطی</span>
+            ${/^@/.test(b.contact.trim())
+              ? `<a class="detail-contact__val" dir="ltr" target="_blank" rel="noopener" href="https://eitaa.com/${esc(b.contact.trim().slice(1))}">${esc(b.contact)}</a>`
+              : `<span class="detail-contact__val" dir="ltr">${esc(b.contact)}</span>`}
+            <button class="detail-contact__copy" id="copyContact" type="button">کپی</button>
+          </div>` : ''}
         ${b.created_at ? `<p class="detail-date">ثبت‌شده در ${faDate(b.created_at)}</p>` : ''}
         <div class="detail-actions">
           ${shareBtn('biz/' + b.id, b.name)}
@@ -1498,6 +1507,11 @@
         </div>
         ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}">مشاهده در ایتا</a>` : ''}
       </div>`;
+    const copyBtn = $('#copyContact');
+    if (copyBtn) copyBtn.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.contact); toast('کپی شد'); }
+      catch (e) { toast('کپی نشد؛ دستی انتخاب کن'); }
+    };
   }
 
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده + نیازهای من (REST رایگان) ──
@@ -1712,6 +1726,7 @@
     const link = $('#regLink').value.trim();
     const description = $('#regDesc').value.trim() || null;
     const city = $('#regCity') ? $('#regCity').value : null;
+    const contact = $('#regContact') ? $('#regContact').value.trim() : null;
     if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
     // خواستهٔ کاربر ۰.۳۱: فعلاً فقط لینک ایتا پذیرفته می‌شود (لینک دیگر برای بعد)
     if (!/^https:\/\/(www\.)?(eitaa\.com|eitaa\.me)\/\S+/i.test(link)) {
@@ -1724,6 +1739,7 @@
       const verifyCode = generateVerifyCode();
       const row = { name, kind, category, link, description, verify_code: verifyCode };
       if (kind === 'business' && city) row.city = city; // فیلد استان/شهر (پایلوت اصفهان/کاشان)
+      if (kind === 'business' && contact) row.contact = contact; // آیدی تماس (بعد از کلیک روی کارت دیده می‌شود)
       if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
@@ -1972,6 +1988,10 @@
   refreshBell();
 
   $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submitRegistration(); });
+  // شهر و آیدی تماس فقط برای «کسب‌وکار» نشان داده می‌شود
+  const toggleBizFields = () => { const w = $('#bizFields'); if (w) w.hidden = $('#regType').value !== 'business'; };
+  $('#regType').addEventListener('change', toggleBizFields);
+  toggleBizFields();
 
   // ── منوی کشویی سفارشی (جایگزین منوی بومی مرورگر) ──
   // منوی بومی <select> در اندروید با فونت سیستم رندر می‌شود و با تم سایت هماهنگ نیست؛

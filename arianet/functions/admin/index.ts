@@ -382,7 +382,7 @@ Deno.serve(async (req) => {
       const cols: Record<string, string[]> = {
         channels: ["name", "description"],
         needs: ["title", "description"],
-        businesses: ["name", "text", "city"],
+        businesses: ["name", "text", "city", "contact"],
         channel_submissions: ["name", "description"],
         ads: ["title", "contact", "text"],
         explore_ads: ["title", "link", "banner_url", "avatar_url", "target_views", "end_at", "slot"],

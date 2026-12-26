@@ -776,6 +776,15 @@
     text-overflow: ellipsis; max-width: 100%;
   }
   .biz-slider .biz-card__cat { margin-top: 0; }
+  /* خواستهٔ کاربر: دسته سمت راست، شهر سمت چپ، وسط کارت خالی (جای اگهی) */
+  .biz-slider .biz-card__row { width: 100%; justify-content: space-between; margin-top: 6px; }
+  /* بلوک راه ارتباطی در نمای جزئیات کسب‌وکار */
+  .detail-contact { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface, #F3F4F6); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+  .detail-contact__label { font-size: 12px; font-weight: 700; color: var(--ink-soft, #6B7280); display: inline-flex; align-items: center; gap: 4px; }
+  .detail-contact__label svg { width: 14px; height: 14px; }
+  .detail-contact__val { font-size: 14px; font-weight: 800; color: var(--ink, #1B1F2E); text-decoration: none; overflow-wrap: anywhere; }
+  a.detail-contact__val { color: #0F766E; }
+  .detail-contact__copy { margin-inline-start: auto; border: 1px solid var(--hairline, #E5E7EB); background: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; padding: 5px 12px; color: var(--ink, #1B1F2E); }
 
   /* ===== ۰.۴۳ — دو کارت سربرگ، عین نمونه‌های مرجع کاربر (تمام‌عرض، پشته) ===== */
   .quick-row { flex-direction: column; gap: 10px; }
@@ -969,21 +978,26 @@
         </select>
         <label for="regCat">دسته‌بندی</label>
         <select id="regCat"></select>
-        <label for="regCity">شهر</label>
-        <select id="regCity">
-          <option value="کاشان" selected>کاشان</option>
-          <option value="اصفهان">اصفهان</option>
-          <option value="نجف‌آباد">نجف‌آباد</option>
-          <option value="آران و بیدگل">آران و بیدگل</option>
-          <option value="گلپایگان">گلپایگان</option>
-          <option value="خمینی‌شهر">خمینی‌شهر</option>
-          <option value="شاهین‌شهر">شاهین‌شهر</option>
-          <option value="فولادشهر">فولادشهر</option>
-          <option value="مبارکه">مبارکه</option>
-          <option value="نائین">نائین</option>
-          <option value="قهرود">قهرود</option>
-          <option value="جوشقان و کامو">جوشقان و کامو</option>
-        </select>
+        <div id="bizFields" hidden>
+          <label for="regCity">شهر</label>
+          <select id="regCity">
+            <option value="کاشان" selected>کاشان</option>
+            <option value="اصفهان">اصفهان</option>
+            <option value="نجف‌آباد">نجف‌آباد</option>
+            <option value="آران و بیدگل">آران و بیدگل</option>
+            <option value="گلپایگان">گلپایگان</option>
+            <option value="خمینی‌شهر">خمینی‌شهر</option>
+            <option value="شاهین‌شهر">شاهین‌شهر</option>
+            <option value="فولادشهر">فولادشهر</option>
+            <option value="مبارکه">مبارکه</option>
+            <option value="نائین">نائین</option>
+            <option value="قهرود">قهرود</option>
+            <option value="جوشقان و کامو">جوشقان و کامو</option>
+          </select>
+          <label for="regContact">آیدی تماس (ایتا)</label>
+          <input id="regContact" maxlength="60" placeholder="مثلاً @myid یا شمارهٔ تماس" dir="auto">
+          <p class="hint">این آیدی بعد از کلیک روی کارت کسب‌وکارت نمایش داده می‌شود.</p>
+        </div>
         <label for="regLink">لینک ایتا</label>
         <input id="regLink" required type="url" placeholder="https://eitaa.com/…" title="فعلاً فقط لینک ایتا (eitaa.com یا eitaa.me)">
         <p class="hint">فعلاً فقط لینک ایتا پذیرفته می‌شود؛ لینک‌های دیگر بعداً.</p>
@@ -1069,6 +1083,6 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
