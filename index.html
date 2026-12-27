@@ -250,7 +250,7 @@
 
   /* پنل مدیریت اختصاصی ادمین (حساب من) */
   .header[hidden] { display: none !important; }
-  #view-account { display: flex; flex-direction: column; }
+  #view-account:not([hidden]) { display: flex; flex-direction: column; }
   #view-account #adminSec { order: -1; }
   .adm-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
   .adm-stat { border: 1px solid var(--hairline); background: var(--surface); border-radius: 10px; padding: 8px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
@@ -1185,6 +1185,6 @@
 <script src="config.js?v=53"></script>
 <script src="auth.js?v=51"></script>
 <script src="iran-cities.js?v=48"></script>
-<script src="app.js?v=59"></script>
+<script src="app.js?v=60"></script>
 </body>
 </html>
