@@ -1546,7 +1546,7 @@
     if (!b) {
       box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
       try {
-        b = (await rest(`businesses?select=id,name,text,icon,link,category,city,contact,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
+        b = (await rest(`businesses?select=id,name,text,icon,link,category,city,contact,photo,created_at&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
       } catch (e) { /* پیام پایین می‌آید */ }
       if (!b) { box.innerHTML = '<div class="empty">این کسب‌وکار پیدا نشد</div>'; return; }
     }
@@ -1564,7 +1564,8 @@
           </div>
         </div>
         <p class="detail-text">${esc(b.text)}</p>
-        ${b.city ? `<p class="detail-date">${icon('pin')} ${esc(b.city)}</p>` : ''}
+        ${b.photo ? `<div class="detail-photo"><img src="${esc(b.photo)}" alt="${esc(b.name)}" loading="lazy" onerror="this.parentElement.remove()"></div>` : ''}
+        ${b.city ? `<p class="detail-date detail-city">${icon('pin')} ${esc(b.city)}</p>` : ''}
         ${b.contact ? `
           <div class="detail-contact">
             <span class="detail-contact__label">${icon('chat')} راه ارتباطی</span>
@@ -1660,6 +1661,50 @@
     } catch (err) { toast('عملیات ناموفق بود'); b.disabled = false; }
   }
 
+  // فهرست کسب‌وکارهای ویترین در پنل ادمین + حذف (RPC امن، صفر اینوکیشن)
+  async function renderAdminBizList() {
+    const box = $('#adminBizBox');
+    if (!box) return;
+    let rows = [];
+    try {
+      rows = await rest('businesses?select=id,name,category,city,link&status=eq.approved&order=id.desc&limit=100');
+    } catch (e) {
+      box.innerHTML = '<div class="empty">دریافت کسب‌وکارها ناموفق بود</div>';
+      return;
+    }
+    box.innerHTML = rows.length
+      ? rows.map((r) => `
+          <div class="mysub-item">
+            <div class="mysub-row">
+              <b>${esc(r.name)}</b>
+              ${r.city ? `<span class="chip" style="background:#ECFDF5;color:#047857">${esc(r.city)}</span>` : ''}
+            </div>
+            <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')}</div>
+            <div class="admin-act-row">
+              <button class="admin-act no admin-del-btn" data-bizdel="${r.id}" type="button">${icon('trash')} حذف</button>
+            </div>
+          </div>`).join('')
+      : '<div class="empty">کسب‌وکاری در ویترین نیست</div>';
+  }
+  async function onAdminBizDelete(e) {
+    const b = e.target.closest('[data-bizdel]');
+    if (!b) return;
+    if (b.dataset.confirm !== '1') {
+      b.dataset.confirm = '1';
+      b.textContent = 'مطمئنی؟';
+      setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.innerHTML = icon('trash') + ' حذف'; } }, 4000);
+      return;
+    }
+    b.disabled = true;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    try {
+      await restPost('rpc/admin_delete_business', { p_biz_id: Number(b.dataset.bizdel), p_token: s.token });
+      state.businesses = (state.businesses || []).filter((x) => String(x.id) !== String(b.dataset.bizdel));
+      toast('کسب‌وکار حذف شد');
+      renderAdminBizList();
+    } catch (err) { toast('حذف ناموفق بود'); b.disabled = false; }
+  }
+
   async function renderAccount() {
     const box = $('#view-account');
     // اکانت فعال ایتا ممکن است از آخرین بار عوض شده باشد؛ نشست کهنه را می‌گیریم
@@ -1700,6 +1745,9 @@
           <div class="section-head"><h2>مدیریت مینی‌ویترین</h2></div>
           <p class="admin-hint">ثبت‌های در انتظار بررسی؛ تأیید یا رد از همین‌جا، بدون پنل و بدون اینوکیشن</p>
           <div id="adminPendingBox"><div class="loading">در حال بارگذاری…</div></div>
+          <div class="section-head" style="margin-top:14px"><h2>کسب‌وکارهای ویترین</h2></div>
+          <p class="admin-hint">حذف کسب‌وکار تأییدشده از ویترین (دو ضربه برای تأیید)</p>
+          <div id="adminBizBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
       $('#inviteBtn').onclick = () => {
@@ -1779,6 +1827,8 @@
           $('#adminSec').hidden = false;
           await renderAdminPending();
           $('#adminPendingBox').addEventListener('click', onAdminSubAction);
+          renderAdminBizList();
+          $('#adminBizBox').addEventListener('click', onAdminBizDelete);
         }
       } catch (e) {}
       return;
