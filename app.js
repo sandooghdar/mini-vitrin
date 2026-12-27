@@ -268,7 +268,7 @@
     if (isBookmarked(type, id)) {
       const res = await fetch(
         `${CFG.API_URL}/bookmarks?visitor=eq.${encodeURIComponent(v)}&entity_type=eq.${type}&entity_id=eq.${encodeURIComponent(id)}`,
-        { method: 'DELETE', headers: HEADERS }
+        { method: 'DELETE', headers: { ...HEADERS, 'x-visitor': v } }
       );
       if (!res.ok && res.status !== 404) throw new Error('HTTP ' + res.status);
       state.bookmarks = (state.bookmarks || []).filter((b) => !(b.entity_type === type && String(b.entity_id) === String(id)));
@@ -1647,9 +1647,13 @@
     b.disabled = true;
     const s = window.VMiniAuth && window.VMiniAuth.current();
     try {
-      const ok = await restPost('rpc/admin_review_submission', { p_sub_id: sid, p_approve: approve, p_token: s.token });
-      if (ok) {
-        adminPendingCache = (adminPendingCache || []).filter((r) => r.id !== sid);
+      const r = await restPost('rpc/admin_review_submission', { p_sub_id: sid, p_approve: approve, p_token: s.token });
+      if (r === 'duplicate') {
+        adminPendingCache = (adminPendingCache || []).filter((x) => x.id !== sid);
+        toast('این لینک قبلاً تأیید شده و در ویترین هست؛ ردیف تکراری ساخته نشد');
+        renderAdminPending();
+      } else if (r && r !== 'denied') {
+        adminPendingCache = (adminPendingCache || []).filter((x) => x.id !== sid);
         toast(approve ? 'تأیید شد و در ویترین آمد' : 'رد شد');
         renderAdminPending();
       } else { toast('دسترسی نداری'); b.disabled = false; }
