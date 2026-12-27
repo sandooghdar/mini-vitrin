@@ -1578,7 +1578,7 @@
           ${shareBtn('biz/' + b.id, b.name)}
           ${bookmarkBtn('business', b.id, b.name)}
         </div>
-        ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}">مشاهده در ایتا</a>` : ''}
+        ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}" target="_blank" rel="noopener">${icon('eye')} مشاهده در ایتا</a>` : ''}
         <p class="disclaimer">مینی‌ویترین فقط نمایشگر آگهی است؛ معامله در ایتا و مستقیم با فروشنده انجام می‌شود و مسئولیت آن با طرفین معامله است. <a href="#terms">قوانین کامل</a></p>
       </div>`;
     // حذف کسب‌وکار توسط مدیر (دومپ تأیید؛ RPC امن، صفر اینوکیشن)
@@ -1895,16 +1895,18 @@
     const city = (typeof placeState !== 'undefined' && placeState.city) ? placeState.city : null;
     const contact = $('#regContact') ? $('#regContact').value.trim() : null;
     if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
-    // خواستهٔ کاربر ۰.۳۱: فعلاً فقط لینک ایتا پذیرفته می‌شود (لینک دیگر برای بعد)
-    if (!/^https:\/\/(www\.)?(eitaa\.com|eitaa\.me)\/\S+/i.test(link)) {
+    // لینک ایتا: با یا بدون پروتکل و www، eitaa.com یا eitaa.me — کانال و گروه هم مجاز است
+    const m = link.match(/^(https?:\/\/)?(www\.)?(eitaa\.com|eitaa\.me)\/\S+/i);
+    if (!m) {
       toast('فعلاً فقط لینک ایتا پذیرفته می‌شود (eitaa.com یا eitaa.me)');
       return;
     }
+    const linkNorm = 'https://' + link.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
     const btn = $('#registerForm button[type=submit]');
     btn.disabled = true;
     try {
       const verifyCode = generateVerifyCode();
-      const row = { name, kind, category, link, description, verify_code: verifyCode };
+      const row = { name, kind, category, link: linkNorm, description, verify_code: verifyCode };
       if (kind === 'business' && city) row.city = city; // فیلد استان/شهر (پایلوت اصفهان/کاشان)
       if (kind === 'business' && contact) row.contact = contact; // آیدی تماس (بعد از کلیک روی کارت دیده می‌شود)
       // عکس آپلودشده: اول فشرده‌سازی شده، اینجا به Storage می‌رود؛ خطایش ثبت را نمی‌بندد
