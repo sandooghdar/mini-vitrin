@@ -175,7 +175,7 @@
   }
 
   // ── مسیریاب ساده با hash (دکمهٔ برگشت ایتا کار می‌کند) ──
-  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel', 'need', 'biz', 'explore'];
+  const VIEWS = ['home', 'cats', 'register', 'needs', 'account', 'channel', 'need', 'biz', 'explore', 'terms'];
   function currentView() {
     const v = (location.hash || '#home').slice(1).split('/')[0];
     return VIEWS.includes(v) ? v : 'home';
@@ -1509,6 +1509,7 @@
           ${bookmarkBtn('business', b.id, b.name)}
         </div>
         ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}">مشاهده در ایتا</a>` : ''}
+        <p class="disclaimer">مینی‌ویترین فقط نمایشگر آگهی است؛ معامله در ایتا و مستقیم با فروشنده انجام می‌شود و مسئولیت آن با طرفین معامله است. <a href="#terms">قوانین کامل</a></p>
       </div>`;
     const copyBtn = $('#copyContact');
     if (copyBtn) copyBtn.onclick = async () => {
@@ -1622,6 +1623,10 @@
       } catch (e) {
         $('#myBookmarksBox').innerHTML = '<div class="empty">دریافت ذخیره‌شده‌ها ناموفق بود</div>';
       }
+      const termsRow = document.createElement('div');
+      termsRow.className = 'terms-link-row';
+      termsRow.innerHTML = '<a href="#terms">قوانین و سلب مسئولیت مینی‌ویترین</a>';
+      box.appendChild(termsRow);
       return;
     }
     if (window.VMiniAuth.inEitaa()) {
@@ -1656,6 +1661,10 @@
           navigator.share({ title: 'ویترین مینی', text, url }).catch((e2) => { if (e2 && e2.name !== 'AbortError') openShareSheet(text, url); });
         } else openShareSheet(text, url);
       };
+      const termsRow2 = document.createElement('div');
+      termsRow2.className = 'terms-link-row';
+      termsRow2.innerHTML = '<a href="#terms">قوانین و سلب مسئولیت مینی‌ویترین</a>';
+      box.appendChild(termsRow2);
       return;
     }
     box.innerHTML = `
@@ -1665,6 +1674,10 @@
         <p class="muted">ورود با ایتا فقط داخل برنامک ایتا کار می‌کند؛
         این صفحه را از برنامک باز کن.</p>
       </div>`;
+    const termsRow = document.createElement('div');
+    termsRow.className = 'terms-link-row';
+    termsRow.innerHTML = '<a href="#terms">قوانین و سلب مسئولیت مینی‌ویترین</a>';
+    box.appendChild(termsRow);
   }
 
   // ── فرم ثبت نیاز (فقط برای واردشده‌ها) ──
@@ -2085,6 +2098,7 @@
     };
     $('#wsNext').addEventListener('click', () => { if (step < 2) { step++; paint(); } else done(); });
     $('#wsSkip').addEventListener('click', done);
+    $('#wsTermsLink').addEventListener('click', done);
     $('#wsBack').addEventListener('click', done);
     paint();
     el.hidden = false;

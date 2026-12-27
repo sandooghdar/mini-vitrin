@@ -548,6 +548,20 @@
   /* ورودی عکس کسب‌وکار */
   .photo-input { width: 100%; font: inherit; font-size: 13px; padding: 9px 10px; border: 1px dashed var(--hairline, #E5E7EB); border-radius: 10px; background: #fff; box-sizing: border-box; }
   .photo-prev { width: 100%; max-height: 180px; object-fit: cover; border-radius: 12px; margin-top: 8px; display: block; }
+  /* قوانین و سلب مسئولیت */
+  .ws-terms { text-align: center; font-size: 11.5px; color: #64748B; margin: 10px 0 0; }
+  .ws-terms a { color: #0F766E; font-weight: 700; text-decoration: none; }
+  .terms-link-row { text-align: center; padding: 18px 0 6px; }
+  .terms-link-row a { color: #0F766E; font-weight: 700; font-size: 13px; text-decoration: none; }
+  .terms-title { margin: 0 0 6px; font-size: 18px; }
+  .terms-intro { color: #475569; font-size: 13px; line-height: 1.9; margin: 0 0 6px; }
+  .terms-item { border-top: 1px solid #EEF2F7; padding: 12px 0; }
+  .terms-item b { display: block; font-size: 13.5px; margin-bottom: 4px; }
+  .terms-item span { display: block; color: #64748B; font-size: 12.5px; line-height: 1.9; }
+  .terms-foot { color: #64748B; font-size: 12px; line-height: 1.9; border-top: 1px solid #EEF2F7; padding-top: 12px; margin: 0; }
+  .terms-foot a { color: #0F766E; font-weight: 700; }
+  .disclaimer { color: #94A3B8; font-size: 11.5px; line-height: 1.8; border-top: 1px dashed #E2E8F0; padding-top: 10px; margin: 14px 0 0; }
+  .disclaimer a { color: #0F766E; font-weight: 700; }
   .photo-prev[hidden] { display: none; }
   .biz-week { margin: 14px 16px 4px; }
   .biz-week__badge {
@@ -1091,8 +1105,24 @@
       <button class="btn-ghost" id="wsSkip" type="button">رد کردن</button>
       <button class="btn-primary" id="wsNext" type="button">بعدی</button>
     </div>
+    <p class="ws-terms">با ادامه، <a href="#terms" id="wsTermsLink">قوانین و سلب مسئولیت</a> را می‌پذیرید.</p>
   </div>
 </div>
+
+<!-- قوانین و سلب مسئولیت -->
+<section id="view-terms" hidden>
+  <div class="card">
+    <h2 class="terms-title">قوانین و سلب مسئولیت</h2>
+    <p class="terms-intro">ویترین مینی یک نمایشگاه محلی برای معرفی کانال‌ها، گروه‌ها و کسب‌وکارهای شهر است؛ فقط «نشان می‌دهد»، نه بیشتر.</p>
+    <div class="terms-item"><b>مسئولیت معامله با طرفین است.</b><span>هر خرید، فروش، سفارش یا توافق در ایتا یا هر جای دیگر، مستقیم بین تو و طرف مقابل انجام می‌شود. مینی‌ویترین واسطه نیست و در کیفیت کالا یا خدمات، پرداخت، ارسال و هیچ ضرر مالی مسئولیتی ندارد.</span></div>
+    <div class="terms-item"><b>مسئولیت محتوای آگهی با ثبت‌کننده است.</b><span>صحت اطلاعات، عکس‌ها و ادعاهای هر آگهی بر عهدهٔ همان کسب‌وکار یا کانال است.</span></div>
+    <div class="terms-item"><b>قبل از پرداخت احتیاط کن.</b><span>پیش‌پرداخت به افراد ناشناس، کالای بی‌گارانتی و قیمت‌های غیرعادی ریسک دارند؛ از فروشنده سؤال بپرس و در صورت امکان حضوری ببین.</span></div>
+    <div class="terms-item"><b>محتوای خلاف قوانین ممنوع است.</b><span>آگهی خلاف قوانین جمهوری اسلامی ایران یا اخلاق عمومی توسط مدیریت حذف می‌شود.</span></div>
+    <div class="terms-item"><b>تبلیغ جایگاه ویژه فقط «نمایش بیشتر» است.</b><span>خرید جایگاه تبلیغاتی تضمینی برای فروش یا بازگشت سرمایه نیست.</span></div>
+    <div class="terms-item"><b>داده‌های تو.</b><span>مینی‌ویترین فقط نام، دسته، شهر و آیدی تماسی که خودت وارد می‌کنی را نگه می‌دارد و به کسی نمی‌فروشد.</span></div>
+    <p class="terms-foot">با ثبت آگهی یا استفاده از ویترین مینی، این قوانین را پذیرفته‌ای. گزارش تخلف یا سؤال؟ به <a dir="ltr" href="https://eitaa.com/vitrinam" target="_blank" rel="noopener">@vitrinam</a> پیام بده.</p>
+  </div>
+</section>
 
 <!-- نوار ناوبری: خانه، کانال‌ها، [ثبت]، بازار نیاز، حساب -->
 <nav class="navbar">
@@ -1108,7 +1138,7 @@
 <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
 <script src="config.js?v=11"></script>
 <script src="auth.js?v=11"></script>
-<script src="iran-cities.js?v=47"></script>
-<script src="app.js?v=47"></script>
+<script src="iran-cities.js?v=48"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
