@@ -67,6 +67,8 @@
 
   .cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
   .cat-chips::-webkit-scrollbar { display: none; }
+  #xpChips::-webkit-scrollbar { display: none; }
+  #xpChips .cat-chip { flex: none; white-space: nowrap; }
   .cat-chip {
     border: 1px solid var(--line); background: #fff; border-radius: 5px;
     padding: 7px 13px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
@@ -230,12 +232,12 @@
   .xp-banner h2 { margin: 0 0 5px; font-size: 16px; display: flex; align-items: center; gap: 7px; }
   .xp-banner h2 svg { width: 17px; height: 17px; flex: none; }
   .xp-banner p { margin: 0; font-size: 12px; opacity: .94; line-height: 1.9; }
-  .xp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: var(--xc-bg, rgba(8,121,111,.08)); border-radius: 12px; padding: 8px 10px; }
+  .xp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: var(--xc-bg, rgba(8,121,111,.08)); border: 1px solid var(--xc-bd, transparent); border-radius: 12px; padding: 8px 10px; }
   .xp-ava { width: 34px; height: 34px; border-radius: 50%; background: var(--ac, var(--primary)); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 15px; overflow: hidden; flex: none; box-shadow: 0 0 0 2px #fff; }
   .xp-ava img { width: 100%; height: 100%; object-fit: cover; }
   .xp-name { font-size: 13px; font-weight: 800; color: var(--ink); }
   .xp-meta { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .xp-meta svg { width: 12px; height: 12px; flex: none; } /* بدون این، SVG ساعت بی‌اندازه و سیاه می‌شود (باگ دایرهٔ سیاه) */
+  .xp-meta svg { width: 12px; height: 12px; flex: none; transform: translateY(1.5px); } /* بدون این، SVG ساعت بی‌اندازه و سیاه می‌شود (باگ دایرهٔ سیاه)؛ translateY: آیکون یک‌ونیم پیکسل پایین‌تر */
   .xp-text { font-size: 13.5px; line-height: 1.9; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
   .xp-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
   .xp-img { width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
@@ -699,6 +701,7 @@
   .feat-chips { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .feat-chip { font-size: 10.5px; font-weight: 700; background: var(--bg); border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 3px 9px; display: inline-flex; align-items: center; gap: 3px; }
   .feat-chip--cat { background: #E7F8F1; border-color: #CFF0E4; color: #059669; }
+  .feat-photo__chips .feat-chip--cat { color: inherit; } /* رنگ چیپ دسته از سبک خطی خود کارت می‌آید */
   .feat-chip svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
   .feat-cta {
     margin-top: auto; padding-top: 10px; min-height: 36px; display: flex; align-items: center; justify-content: center;
@@ -761,7 +764,6 @@
     background: rgba(255,255,255,.94); border-color: transparent; color: var(--ink);
     box-shadow: 0 1px 5px rgba(0,0,0,.20);
   }
-  .feat-photo__chips .feat-chip--cat { color: #059669; }
   .feat-photo__chips .feat-cta {
     margin-top: 2px; padding: 0 14px; min-height: 30px; box-shadow: 0 2px 8px rgba(0,0,0,.24);
   }
@@ -1080,7 +1082,7 @@
         <h2 class="xp-title">تازه‌ها</h2>
         <button id="xpHelpBtn" class="xp-help-btn" type="button">راهنما</button>
       </div>
-      <div id="xpChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div id="xpChips" style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:12px"></div>
       <div id="xpAds"></div>
       <div id="xpList"></div>
     </div>
@@ -1156,6 +1158,6 @@
 <script src="config.js?v=53"></script>
 <script src="auth.js?v=51"></script>
 <script src="iran-cities.js?v=48"></script>
-<script src="app.js?v=55"></script>
+<script src="app.js?v=56"></script>
 </body>
 </html>

@@ -572,7 +572,7 @@
           ${featScene()}
           <div class="feat-photo__shade"></div>
           <div class="feat-photo__chips">
-            <span class="feat-chip feat-chip--cat">${icon('pin')} ${esc(cat.label)}</span>
+            <span class="feat-chip feat-chip--cat" style="background:${cat.color}1A;border-color:${cat.color}40;color:${cat.color}">${icon('pin')} ${esc(cat.label)}</span>
             ${members ? `<span class="feat-chip">${fmtMembers(members)} عضو</span>` : ''}
             <span class="feat-cta">مشاهده کانال ←</span>
           </div>
@@ -1209,7 +1209,7 @@
     const liked = xpLiked.has(r.id);
     const saved = xpSaved.has(r.id);
     return `<article class="xp-card" data-xpid="${r.id}">
-      <div class="xp-head" style="--xc:${cat.color};--xc-bg:${cat.color}14">
+      <div class="xp-head" style="--xc:${cat.color};--xc-bg:${cat.color}1F;--xc-bd:${cat.color}40">
         <span class="xp-ava" style="--ac:${cat.color}">${ava}</span>
         <div style="flex:1;min-width:0">
           <div class="xp-name">${esc(ch.name || '')}${top ? ` <span class="xp-top">${icon('star')} برترین تعامل</span>` : ''}</div>
