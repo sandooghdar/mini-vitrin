@@ -1493,6 +1493,8 @@
 
   function render() {
     const v = currentView();
+    const hdr = document.querySelector('header.header');
+    if (hdr) hdr.hidden = false; // هر ناوبری هدر را برمی‌گرداند؛ حسابِ ادمین دوباره پنهانش می‌کند
     VIEWS.forEach((name) => {
       const el = $('#view-' + name);
       if (el) el.hidden = name !== v;
@@ -1705,6 +1707,236 @@
     } catch (err) { toast('حذف ناموفق بود'); b.disabled = false; }
   }
 
+  // ─── پنل مدیریت اختصاصی ادمین (حساب من) ───────────────────────────
+  // همهٔ داده‌ها با REST/RPC امن (صفر اینوکیشن)؛ جستجو/فیلتر/مرتب‌سازی سمت کلاینت
+  const adm = { tab: 'pending', q: '', cat: '', sort: 'new', ready: false, loading: false,
+    data: { channels: [], businesses: [], needs: [], posts: [], pending: [] } };
+
+  async function renderAdminPanel() {
+    if (!adm.ready && !adm.loading) {
+      adm.loading = true;
+      const s = window.VMiniAuth && window.VMiniAuth.current();
+      const [ch, bz, nd, ps, pd] = await Promise.allSettled([
+        rest('channels?select=id,name,kind,category,link,member_count,votes,status&order=id.desc&limit=200'),
+        rest('businesses?select=id,name,category,city,link,status,created_at&order=id.desc&limit=200'),
+        rest('needs?select=id,title,category,status,created_at&order=id.desc&limit=200'),
+        rest('channel_posts?select=id,text,posted_at,channels!inner(name,category)&order=posted_at.desc&limit=100'),
+        restPost('rpc/admin_pending_submissions', { p_token: s.token })
+      ]);
+      adm.data.channels = ch.status === 'fulfilled' ? (ch.value || []) : [];
+      adm.data.businesses = bz.status === 'fulfilled' ? (bz.value || []) : [];
+      adm.data.needs = nd.status === 'fulfilled' ? (nd.value || []) : [];
+      adm.data.posts = ps.status === 'fulfilled' ? (ps.value || []) : [];
+      adm.data.pending = pd.status === 'fulfilled' ? (pd.value || []) : [];
+      adminPendingCache = adm.data.pending;
+      adm.ready = true; adm.loading = false;
+      renderAdmCatFilter();
+    }
+    renderAdmStats();
+    renderAdmList();
+  }
+
+  function renderAdmCatFilter() {
+    const sel = $('#admCat');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">همهٔ دسته‌ها</option>' +
+      Object.entries(CFG.CATEGORIES).map(([k, c]) => `<option value="${k}">${esc(c.label)}</option>`).join('');
+    sel.value = adm.cat;
+  }
+
+  function admFiltered(key) {
+    let rows = adm.data[key] || [];
+    const q = adm.q.trim().toLowerCase();
+    if (q) rows = rows.filter((r) => {
+      const hay = [r.name, r.title, r.link, r.city, r.text, r.channels && r.channels.name]
+        .filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    if (adm.cat) rows = rows.filter((r) => r.category === adm.cat || (r.channels && r.channels.category === adm.cat));
+    if (adm.sort === 'old') rows = [...rows].reverse();
+    if (adm.sort === 'name') rows = [...rows].sort((a, b) => String(a.name || a.title || '').localeCompare(String(b.name || b.title || ''), 'fa'));
+    return rows;
+  }
+
+  function renderAdmStats() {
+    const box = $('#admStats');
+    if (!box) return;
+    const items = [
+      ['channels', 'کانال', 'store'], ['businesses', 'کسب‌وکار', 'store'],
+      ['needs', 'نیاز', 'heart'], ['posts', 'پست', 'clock'], ['pending', 'در انتظار', 'star']
+    ];
+    box.innerHTML = items.map(([k, lbl]) => `
+      <button type="button" class="adm-stat ${adm.tab === k ? 'on' : ''}" data-admtab="${k}">
+        <b>${faDigits((adm.data[k] || []).length)}</b><span>${lbl}</span>
+      </button>`).join('');
+    items.forEach(([k]) => { const n = $('#admN-' + k); if (n) n.textContent = faDigits((adm.data[k] || []).length); });
+  }
+
+  function admCatChip(cat) {
+    const c = CFG.CATEGORIES[cat] || { label: 'سایر', color: '#6B7280' };
+    return `<span class="chip" style="background:${c.color}1a;color:${c.color}">${esc(c.label)}</span>`;
+  }
+
+  function renderAdmList() {
+    const box = $('#admList');
+    if (!box) return;
+    const rows = admFiltered(adm.tab);
+    document.querySelectorAll('#admTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
+    if (!rows.length) { box.innerHTML = '<div class="empty">موردی در این بخش نیست</div>'; return; }
+    if (adm.tab === 'pending') {
+      box.innerHTML = rows.map((r) => `
+        <div class="mysub-item">
+          <div class="mysub-row">
+            <b>${esc(r.name)}</b>
+            <span class="chip" style="background:#FFFBEB;color:#B45309">${r.kind === 'business' ? 'کسب‌وکار' : r.kind === 'group' ? 'گروه' : 'کانال'}</span>
+          </div>
+          <div class="verify-text" style="margin:6px 0 4px" dir="auto">${esc(r.link)}${r.city ? ' · ' + esc(r.city) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}</div>
+          <div class="admin-act-row">
+            <button class="admin-act ok" data-subact="approve" data-subid="${r.id}" type="button">تأیید</button>
+            <button class="admin-act no" data-subact="reject" data-subid="${r.id}" type="button">رد</button>
+          </div>
+        </div>`).join('');
+      return;
+    }
+    if (adm.tab === 'channels') {
+      box.innerHTML = rows.map((r) => `
+        <div class="mysub-item">
+          <div class="mysub-row">
+            <b>${esc(r.name)}</b>
+            <span class="chip" style="background:#EEF2FF;color:#4338CA">${r.kind === 'group' ? 'گروه' : 'کانال'}</span>
+            ${admCatChip(r.category)}
+          </div>
+          <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')} · ${faDigits(r.member_count || 0)} عضو · ${faDigits(r.votes || 0)} رأی</div>
+          <div class="admin-act-row">
+            <button class="admin-act no admin-del-btn" data-chandel="${r.id}" type="button">${icon('trash')} حذف</button>
+          </div>
+        </div>`).join('');
+      return;
+    }
+    if (adm.tab === 'businesses') {
+      box.innerHTML = rows.map((r) => `
+        <div class="mysub-item">
+          <div class="mysub-row">
+            <b>${esc(r.name)}</b>
+            ${admCatChip(r.category)}
+            ${r.city ? `<span class="chip" style="background:#ECFDF5;color:#047857">${esc(r.city)}</span>` : ''}
+          </div>
+          <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')}</div>
+          <div class="admin-act-row">
+            <button class="admin-act no admin-del-btn" data-bizdel="${r.id}" type="button">${icon('trash')} حذف</button>
+          </div>
+        </div>`).join('');
+      return;
+    }
+    if (adm.tab === 'needs') {
+      box.innerHTML = rows.map((r) => `
+        <div class="mysub-item">
+          <div class="mysub-row">
+            <b>${esc(r.title)}</b>
+            ${admCatChip(r.category)}
+            <span class="chip" style="background:${r.status === 'open' ? '#ECFDF5;color:#16A34A' : '#F3F4F6;color:#6B7280'}">${r.status === 'open' ? 'باز' : 'بسته'}</span>
+          </div>
+          <div class="admin-act-row">
+            <button class="admin-act no admin-del-btn" data-needdel="${r.id}" type="button">${icon('trash')} حذف</button>
+          </div>
+        </div>`).join('');
+      return;
+    }
+    // posts
+    box.innerHTML = rows.map((r) => `
+      <div class="mysub-item">
+        <div class="mysub-row">
+          <b>${esc((r.channels && r.channels.name) || '—')}</b>
+          ${admCatChip(r.channels && r.channels.category)}
+        </div>
+        <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(String(r.text || '').slice(0, 90))}${String(r.text || '').length > 90 ? '…' : ''}</div>
+        <div class="admin-act-row">
+          <button class="admin-act no admin-del-btn" data-postdel="${r.id}" type="button">${icon('trash')} حذف</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function bindAdminPanel() {
+    const tabs = $('#admTabs');
+    if (!tabs) return;
+    tabs.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      adm.tab = b.dataset.tab; adm.q = ''; const qi = $('#admQuery'); if (qi) qi.value = '';
+      renderAdmStats(); renderAdmList();
+    });
+    $('#admStats').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-admtab]');
+      if (!b) return;
+      adm.tab = b.dataset.admtab;
+      renderAdmStats(); renderAdmList();
+    });
+    let deb;
+    $('#admQuery').addEventListener('input', (e) => {
+      clearTimeout(deb);
+      deb = setTimeout(() => { adm.q = e.target.value; renderAdmList(); }, 250);
+    });
+    $('#admCat').addEventListener('change', (e) => { adm.cat = e.target.value; renderAdmList(); });
+    $('#admSort').addEventListener('change', (e) => { adm.sort = e.target.value; renderAdmList(); });
+    $('#admList').addEventListener('click', onAdmAction);
+  }
+
+  async function onAdmAction(e) {
+    // تأیید/رد ثبت در انتظار (مثل قبل، ولی در پنل جدید)
+    const sub = e.target.closest('[data-subact]');
+    if (sub) {
+      const sid = Number(sub.dataset.subid);
+      const approve = sub.dataset.subact === 'approve';
+      if (approve && sub.dataset.confirm !== '1') {
+        sub.dataset.confirm = '1';
+        sub.textContent = 'مطمئنی؟';
+        setTimeout(() => { if (sub.isConnected && sub.dataset.confirm === '1') { sub.dataset.confirm = ''; sub.textContent = 'تأیید'; } }, 4000);
+        return;
+      }
+      sub.disabled = true;
+      const s = window.VMiniAuth && window.VMiniAuth.current();
+      try {
+        const r = await restPost('rpc/admin_review_submission', { p_sub_id: sid, p_approve: approve, p_token: s.token });
+        if (r && r !== 'denied') {
+          adm.data.pending = adm.data.pending.filter((x) => x.id !== sid);
+          adminPendingCache = adm.data.pending;
+          toast(r === 'duplicate' ? 'این لینک قبلاً تأیید شده و در ویترین هست؛ ردیف تکراری ساخته نشد' : (approve ? 'تأیید شد و در ویترین آمد' : 'رد شد'));
+          renderAdmStats(); renderAdmList();
+        } else { toast('دسترسی نداری'); sub.disabled = false; }
+      } catch (err) { toast('عملیات ناموفق بود'); sub.disabled = false; }
+      return;
+    }
+    // حذف‌ها: دوضربه‌ای + RPC امن
+    const map = [
+      ['data-chandel', 'rpc/admin_delete_channel', 'p_channel_id', 'کانال حذف شد', 'channels', (id) => { adm.data.channels = adm.data.channels.filter((x) => x.id !== id); state.channels = (state.channels || []).filter((x) => x.id !== id); }],
+      ['data-bizdel', 'rpc/admin_delete_business', 'p_biz_id', 'کسب‌وکار حذف شد', 'businesses', (id) => { adm.data.businesses = adm.data.businesses.filter((x) => x.id !== id); state.businesses = (state.businesses || []).filter((x) => x.id !== id); }],
+      ['data-needdel', 'rpc/admin_delete_need', 'p_need_id', 'نیاز حذف شد', 'needs', (id) => { adm.data.needs = adm.data.needs.filter((x) => x.id !== id); }],
+      ['data-postdel', 'rpc/admin_delete_post', 'p_post_id', 'پست حذف شد', 'posts', (id) => { adm.data.posts = adm.data.posts.filter((x) => x.id !== id); }]
+    ];
+    for (const [attr, rpc, arg, msg, key, drop] of map) {
+      const b = e.target.closest('[' + attr + ']');
+      if (!b) continue;
+      if (b.dataset.confirm !== '1') {
+        b.dataset.confirm = '1';
+        b.classList.add('arm');
+        b.textContent = 'مطمئنی؟';
+        setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.classList.remove('arm'); b.innerHTML = icon('trash') + ' حذف'; } }, 4000);
+        return;
+      }
+      b.disabled = true;
+      const s = window.VMiniAuth && window.VMiniAuth.current();
+      try {
+        const ok = await restPost(rpc, { [arg]: Number(b.getAttribute(attr)), p_token: s.token });
+        if (ok) {
+          drop(Number(b.getAttribute(attr)));
+          toast(msg);
+          renderAdmStats(); renderAdmList();
+        } else toast('دسترسی نداری');
+      } catch (err) { toast('حذف ناموفق بود'); b.disabled = false; }
+      return;
+    }
+  }
+
   async function renderAccount() {
     const box = $('#view-account');
     // اکانت فعال ایتا ممکن است از آخرین بار عوض شده باشد؛ نشست کهنه را می‌گیریم
@@ -1742,12 +1974,28 @@
           <div id="myBookmarksBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>
         <div class="section" id="adminSec" hidden>
-          <div class="section-head"><h2>مدیریت مینی‌ویترین</h2></div>
-          <p class="admin-hint">ثبت‌های در انتظار بررسی؛ تأیید یا رد از همین‌جا، بدون پنل و بدون اینوکیشن</p>
-          <div id="adminPendingBox"><div class="loading">در حال بارگذاری…</div></div>
-          <div class="section-head" style="margin-top:14px"><h2>کسب‌وکارهای ویترین</h2></div>
-          <p class="admin-hint">حذف کسب‌وکار تأییدشده از ویترین (دو ضربه برای تأیید)</p>
-          <div id="adminBizBox"><div class="loading">در حال بارگذاری…</div></div>
+          <div class="section-head"><h2>پنل مدیریت</h2></div>
+          <p class="admin-hint">کنترل کامل ویترین: جستجو، فیلتر، مرتب‌سازی و حذف — همه با REST و RPC امن، صفر اینوکیشن</p>
+          <div class="adm-stats" id="admStats"></div>
+          <div class="adm-tools">
+            <div class="adm-search"><span class="adm-s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span><input id="admQuery" type="search" placeholder="جستجوی نام، لینک، شهر…" autocomplete="off"></div>
+            <div class="adm-filters">
+              <select id="admCat" aria-label="فیلتر دسته"></select>
+              <select id="admSort" aria-label="مرتب‌سازی">
+                <option value="new">جدیدترین</option>
+                <option value="old">قدیمی‌ترین</option>
+                <option value="name">نام (الفبا)</option>
+              </select>
+            </div>
+          </div>
+          <div class="adm-tabs" id="admTabs">
+            <button type="button" data-tab="pending" class="on">در انتظار <b id="admN-pending"></b></button>
+            <button type="button" data-tab="channels">کانال‌ها <b id="admN-channels"></b></button>
+            <button type="button" data-tab="businesses">کسب‌وکارها <b id="admN-businesses"></b></button>
+            <button type="button" data-tab="needs">نیازها <b id="admN-needs"></b></button>
+            <button type="button" data-tab="posts">پست‌ها <b id="admN-posts"></b></button>
+          </div>
+          <div id="admList"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
       $('#inviteBtn').onclick = () => {
@@ -1824,11 +2072,11 @@
       // بخش مدیریت: فقط برای مدیر (RPC امن، صفر اینوکیشن)
       try {
         if (await adminState()) {
+          const hdr = document.querySelector('header.header');
+          if (hdr) hdr.hidden = true; // هدر (جستجو/بنر تازه‌ها) برای ادمین پنهان می‌شود تا فضا آزاد بماند
           $('#adminSec').hidden = false;
-          await renderAdminPending();
-          $('#adminPendingBox').addEventListener('click', onAdminSubAction);
-          renderAdminBizList();
-          $('#adminBizBox').addEventListener('click', onAdminBizDelete);
+          bindAdminPanel();
+          renderAdminPanel();
         }
       } catch (e) {}
       return;

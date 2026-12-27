@@ -247,6 +247,30 @@
   .xp-act.xp-del { margin-inline-start: auto; color: #DC2626; }
   .xp-act.xp-del.arm { background: #DC2626; border-color: #DC2626; color: #fff; }
   .admin-hint { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+
+  /* پنل مدیریت اختصاصی ادمین (حساب من) */
+  .header[hidden] { display: none !important; }
+  #view-account { display: flex; flex-direction: column; }
+  #view-account #adminSec { order: -1; }
+  .adm-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  .adm-stat { border: 1px solid var(--hairline); background: var(--surface); border-radius: 10px; padding: 8px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+  .adm-stat b { font-size: 15px; color: var(--ink); }
+  .adm-stat span { font-size: 10px; color: var(--muted); }
+  .adm-stat.on { border-color: #059669; background: #ECFDF5; }
+  .adm-stat.on b { color: #047857; }
+  .adm-tools { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+  .adm-search { position: relative; }
+  .adm-s-ico { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); display: flex; }
+  .adm-s-ico svg { width: 15px; height: 15px; }
+  .adm-search input { width: 100%; box-sizing: border-box; border: 1px solid var(--hairline); border-radius: 10px; padding: 9px 34px 9px 12px; font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); }
+  .adm-search input:focus { outline: none; border-color: #059669; }
+  .adm-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .adm-filters select { border: 1px solid var(--hairline); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 12.5px; background: var(--surface); color: var(--ink); }
+  .adm-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; }
+  .adm-tabs::-webkit-scrollbar { display: none; }
+  .adm-tabs button { flex: none; border: 1px solid var(--hairline); background: var(--surface); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .adm-tabs button.on { background: #059669; border-color: #059669; color: #fff; }
+  .adm-tabs button b { font-weight: 800; }
   .admin-act-row { display: flex; gap: 8px; margin-top: 8px; }
   .admin-act { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 7px 16px; border: 1px solid; cursor: pointer; }
   .admin-act.ok { color: #16A34A; background: #ECFDF5; border-color: #BBF7D0; }
@@ -1158,6 +1182,6 @@
 <script src="config.js?v=53"></script>
 <script src="auth.js?v=51"></script>
 <script src="iran-cities.js?v=48"></script>
-<script src="app.js?v=57"></script>
+<script src="app.js?v=58"></script>
 </body>
 </html>
