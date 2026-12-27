@@ -84,6 +84,13 @@
     const s = current();
     if (!s) return null;
     try {
+      // RPC امن و رایگان (صفر اینوکیشن)؛ تابع فقط اگر RPC نبود
+      const u = await fetch(`${CFG.API_URL}/rpc/session_me`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({ p_token: s.token }),
+      });
+      if (u.ok) return await u.json();
       const r = await call('me', { token: s.token });
       return r.user;
     } catch (e) {
@@ -94,7 +101,17 @@
 
   async function logout() {
     const s = current();
-    if (s) { try { await call('logout', { token: s.token }); } catch (e) {} }
+    if (s) {
+      // اول RPC رایگان؛ اگر نشد تابع (سازگاری)
+      try {
+        const r = await fetch(`${CFG.API_URL}/rpc/session_logout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_token: s.token }),
+        });
+        if (!r.ok) throw new Error('rpc');
+      } catch (e) { try { await call('logout', { token: s.token }); } catch (e2) {} }
+    }
     setSession(null);
   }
 

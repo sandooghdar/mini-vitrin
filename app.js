@@ -1860,12 +1860,13 @@
       const btn = $('#needForm button[type=submit]');
       btn.disabled = true;
       try {
-        await window.VMiniAuth.call('need_create', {
-          token: s.token,
-          title: $('#needTitle').value,
-          description: $('#needDesc').value,
-          category: $('#needCat').value,
-          location: $('#needLoc').value,
+        // RPC امن و رایگان (صفر اینوکیشن)؛ جایگزین need_create تابع auth-otp
+        await restPost('rpc/need_create_rpc', {
+          p_token: s.token,
+          p_title: $('#needTitle').value,
+          p_description: $('#needDesc').value,
+          p_category: $('#needCat').value,
+          p_location: $('#needLoc').value,
         });
         $('#needForm').reset();
         state.needs = null;
