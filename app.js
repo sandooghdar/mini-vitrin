@@ -1777,73 +1777,55 @@
     return `<span class="chip" style="background:${c.color}1a;color:${c.color}">${esc(c.label)}</span>`;
   }
 
-  function renderAdmList() {
-    const box = $('#admList');
-    if (!box) return;
-    const rows = admFiltered(adm.tab);
-    document.querySelectorAll('#admTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
-    if (!rows.length) { box.innerHTML = '<div class="empty">موردی در این بخش نیست</div>'; return; }
-    if (adm.tab === 'pending') {
-      box.innerHTML = rows.map((r) => `
-        <div class="mysub-item">
-          <div class="mysub-row">
-            <b>${esc(r.name)}</b>
-            <span class="chip" style="background:#FFFBEB;color:#B45309">${r.kind === 'business' ? 'کسب‌وکار' : r.kind === 'group' ? 'گروه' : 'کانال'}</span>
-          </div>
-          <div class="verify-text" style="margin:6px 0 4px" dir="auto">${esc(r.link)}${r.city ? ' · ' + esc(r.city) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}</div>
-          <div class="admin-act-row">
-            <button class="admin-act ok" data-subact="approve" data-subid="${r.id}" type="button">تأیید</button>
-            <button class="admin-act no" data-subact="reject" data-subid="${r.id}" type="button">رد</button>
-          </div>
-        </div>`).join('');
-      return;
-    }
-    if (adm.tab === 'channels') {
-      box.innerHTML = rows.map((r) => `
-        <div class="mysub-item">
-          <div class="mysub-row">
-            <b>${esc(r.name)}</b>
-            <span class="chip" style="background:#EEF2FF;color:#4338CA">${r.kind === 'group' ? 'گروه' : 'کانال'}</span>
-            ${admCatChip(r.category)}
-          </div>
-          <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')} · ${faDigits(r.member_count || 0)} عضو · ${faDigits(r.votes || 0)} رأی</div>
-          <div class="admin-act-row">
-            <button class="admin-act no admin-del-btn" data-chandel="${r.id}" type="button">${icon('trash')} حذف</button>
-          </div>
-        </div>`).join('');
-      return;
-    }
-    if (adm.tab === 'businesses') {
-      box.innerHTML = rows.map((r) => `
-        <div class="mysub-item">
-          <div class="mysub-row">
-            <b>${esc(r.name)}</b>
-            ${admCatChip(r.category)}
-            ${r.city ? `<span class="chip" style="background:#ECFDF5;color:#047857">${esc(r.city)}</span>` : ''}
-          </div>
-          <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')}</div>
-          <div class="admin-act-row">
-            <button class="admin-act no admin-del-btn" data-bizdel="${r.id}" type="button">${icon('trash')} حذف</button>
-          </div>
-        </div>`).join('');
-      return;
-    }
-    if (adm.tab === 'needs') {
-      box.innerHTML = rows.map((r) => `
-        <div class="mysub-item">
-          <div class="mysub-row">
-            <b>${esc(r.title)}</b>
-            ${admCatChip(r.category)}
-            <span class="chip" style="background:${r.status === 'open' ? '#ECFDF5;color:#16A34A' : '#F3F4F6;color:#6B7280'}">${r.status === 'open' ? 'باز' : 'بسته'}</span>
-          </div>
-          <div class="admin-act-row">
-            <button class="admin-act no admin-del-btn" data-needdel="${r.id}" type="button">${icon('trash')} حذف</button>
-          </div>
-        </div>`).join('');
-      return;
-    }
-    // posts
-    box.innerHTML = rows.map((r) => `
+  function admRow(key, r) {
+    if (key === 'pending') return `
+      <div class="mysub-item">
+        <div class="mysub-row">
+          <b>${esc(r.name)}</b>
+          <span class="chip" style="background:#FFFBEB;color:#B45309">${r.kind === 'business' ? 'کسب‌وکار' : r.kind === 'group' ? 'گروه' : 'کانال'}</span>
+        </div>
+        <div class="verify-text" style="margin:6px 0 4px" dir="auto">${esc(r.link)}${r.city ? ' · ' + esc(r.city) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}</div>
+        <div class="admin-act-row">
+          <button class="admin-act ok" data-subact="approve" data-subid="${r.id}" type="button">تأیید</button>
+          <button class="admin-act no" data-subact="reject" data-subid="${r.id}" type="button">رد</button>
+        </div>
+      </div>`;
+    if (key === 'channels') return `
+      <div class="mysub-item">
+        <div class="mysub-row">
+          <b>${esc(r.name)}</b>
+          <span class="chip" style="background:#EEF2FF;color:#4338CA">${r.kind === 'group' ? 'گروه' : 'کانال'}</span>
+          ${admCatChip(r.category)}
+        </div>
+        <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')} · ${faDigits(r.member_count || 0)} عضو · ${faDigits(r.votes || 0)} رأی</div>
+        <div class="admin-act-row">
+          <button class="admin-act no admin-del-btn" data-chandel="${r.id}" type="button">${icon('trash')} حذف</button>
+        </div>
+      </div>`;
+    if (key === 'businesses') return `
+      <div class="mysub-item">
+        <div class="mysub-row">
+          <b>${esc(r.name)}</b>
+          ${admCatChip(r.category)}
+          ${r.city ? `<span class="chip" style="background:#ECFDF5;color:#047857">${esc(r.city)}</span>` : ''}
+        </div>
+        <div class="verify-text" style="margin:4px 0 6px" dir="auto">${esc(r.link || '')}</div>
+        <div class="admin-act-row">
+          <button class="admin-act no admin-del-btn" data-bizdel="${r.id}" type="button">${icon('trash')} حذف</button>
+        </div>
+      </div>`;
+    if (key === 'needs') return `
+      <div class="mysub-item">
+        <div class="mysub-row">
+          <b>${esc(r.title)}</b>
+          ${admCatChip(r.category)}
+          <span class="chip" style="background:${r.status === 'open' ? '#ECFDF5;color:#16A34A' : '#F3F4F6;color:#6B7280'}">${r.status === 'open' ? 'باز' : 'بسته'}</span>
+        </div>
+        <div class="admin-act-row">
+          <button class="admin-act no admin-del-btn" data-needdel="${r.id}" type="button">${icon('trash')} حذف</button>
+        </div>
+      </div>`;
+    return `
       <div class="mysub-item">
         <div class="mysub-row">
           <b>${esc((r.channels && r.channels.name) || '—')}</b>
@@ -1853,7 +1835,37 @@
         <div class="admin-act-row">
           <button class="admin-act no admin-del-btn" data-postdel="${r.id}" type="button">${icon('trash')} حذف</button>
         </div>
-      </div>`).join('');
+      </div>`;
+  }
+
+  function renderAdmList() {
+    const box = $('#admList');
+    if (!box) return;
+    document.querySelectorAll('#admTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
+    const q = adm.q.trim();
+    // جستجوی سراسری: وقتی چیزی تایپ شده، همهٔ پنج بخش یکجا جستجو می‌شوند
+    if (q) {
+      const keys = ['channels', 'businesses', 'needs', 'posts', 'pending'];
+      const labels = { channels: 'کانال‌ها', businesses: 'کسب‌وکارها', needs: 'نیازها', posts: 'پست‌ها', pending: 'در انتظار' };
+      const keep = adm.q; // فیلتر دسته/مرتب‌سازی همزمان با جستجو اعمال می‌شود
+      let total = 0;
+      let html = '';
+      for (const k of keys) {
+        adm.q = keep;
+        const rows = admFiltered(k);
+        if (!rows.length) continue;
+        total += rows.length;
+        html += `<div class="adm-group"><div class="adm-group__head">${labels[k]} <b>${faDigits(rows.length)}</b></div>${rows.map((r) => admRow(k, r)).join('')}</div>`;
+      }
+      adm.q = keep;
+      box.innerHTML = total
+        ? html
+        : `<div class="empty">نتیجه‌ای برای «${esc(q)}» پیدا نشد</div>`;
+      return;
+    }
+    const rows = admFiltered(adm.tab);
+    if (!rows.length) { box.innerHTML = '<div class="empty">موردی در این بخش نیست</div>'; return; }
+    box.innerHTML = rows.map((r) => admRow(adm.tab, r)).join('');
   }
 
   function bindAdminPanel() {
