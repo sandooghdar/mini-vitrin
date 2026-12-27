@@ -420,7 +420,7 @@
   async function loadBusinesses() {
     if (state.businesses) return state.businesses;
     try {
-      const rows = await rest('businesses?select=id,name,text,icon,link,category,created_at&status=eq.approved&order=id.desc&limit=50');
+      const rows = await rest('businesses?select=id,name,text,icon,link,category,city,contact,photo,created_at&status=eq.approved&order=id.desc&limit=50');
       if (rows.length) { state.businesses = rows; return state.businesses; }
     } catch (e) { /* پشتیبان */ }
     state.businesses = CFG.BUSINESSES;
@@ -1913,12 +1913,12 @@
       if (kind === 'business' && typeof regPhotoBlob !== 'undefined' && regPhotoBlob) {
         try {
           const fname = `biz-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-          const up = await fetch(`${CFG.API_URL}/storage/v1/object/biz-photos/${fname}`, {
+          const up = await fetch(`${CFG.STORAGE_URL}/object/biz-photos/${fname}`, {
             method: 'POST',
             headers: { ...HEADERS, 'Content-Type': 'image/jpeg' },
             body: regPhotoBlob,
           });
-          if (up.ok) row.photo = `${CFG.API_URL}/storage/v1/object/public/biz-photos/${fname}`;
+          if (up.ok) row.photo = `${CFG.STORAGE_URL}/object/public/biz-photos/${fname}`;
           else toast('عکس آپلود نشد؛ بدون عکس ثبت شد');
         } catch { toast('عکس آپلود نشد؛ بدون عکس ثبت شد'); }
       }

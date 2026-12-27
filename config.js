@@ -1,6 +1,8 @@
 window.MINI_CONFIG = {
   // ===== آریانت BaaS — پروژهٔ اختصاصی «mini-vitrin» (پلن رایگان، iran-1) =====
   API_URL: 'https://yxmtq3caijh0fao8kfiu.baas.arianet.app/rest/v1',
+  // Storage بیرون از /rest/v1 است؛ مسیر درست آپلود/خواندن عکس‌ها
+  STORAGE_URL: 'https://yxmtq3caijh0fao8kfiu.baas.arianet.app/storage/v1',
   // کلید عمومی Anon (فقط خواندنِ سیاست‌گذاری‌شده + درج ثبت کانال؛ هیچ رمزی اینجا نیست)
   ANON_KEY: 'eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZjg3ZmFhNjcxOTUyNGFiMSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMyMjY0MTgsImlhdCI6MTc5Nzg2NjQxOCwiaXNzIjoiaHR0cHM6Ly95eG10cTNjYWlqaDBmYW84a2ZpdS5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJ5eG10cTNjYWlqaDBmYW84a2ZpdSIsInJvbGUiOiJhbm9uIn0.6wkxMvIONQbHGA0q8PoZzbG5wYr-_hCfDoiCs3NzClNuA8fUFXESAK97sXP2Y_rLby_Q8ltFVn5qJw0xXfE4fQ',
 
