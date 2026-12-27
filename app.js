@@ -1117,6 +1117,9 @@
   // لایک/ذخیرهٔ هر دستگاه در localStorage؛ پست‌های دیده‌شده در اسکرول در sessionStorage (هر بازهٔ کاری یک‌بار)
   let xpLiked = new Set(JSON.parse(localStorage.getItem('xpLiked') || '[]'));
   let xpSaved = new Set(JSON.parse(localStorage.getItem('xpSaved') || '[]'));
+  // حالت مدیر برای حذف پست تازه‌ها از داخل برنامک (صفر اینوکیشن؛ RPC امن دیتابیس)
+  let xpAdmin = false;
+  let xpAdminChecked = false;
   let xpSeen = new Set(JSON.parse(sessionStorage.getItem('xpSeen') || '[]'));
   const xpPersist = () => {
     try {
@@ -1167,6 +1170,7 @@
       <div class="xp-actions">
         <button class="xp-act ${liked ? 'on like' : 'like'}" data-act="like" data-xpid="${r.id}">${icon('heart')} <span>${faDigits(fmtMembers(st.likes || 0))}</span></button>
         <button class="xp-act ${saved ? 'on save' : 'save'}" data-act="save" data-xpid="${r.id}">${icon('bookmark')} <span>${faDigits(fmtMembers(st.saves || 0))}</span></button>
+        ${xpAdmin ? `<button class="xp-act xp-del" data-act="del" data-xpid="${r.id}" title="حذف توسط مدیر">${icon('trash')}<span></span></button>` : ''}
         ${link ? `<a class="xp-go" href="${esc(link)}">مشاهده در ایتا</a>` : ''}
       </div>
     </article>`;
@@ -1205,6 +1209,14 @@
       }
     }
     renderXpChips();
+    // وضعیت مدیر: فقط یک بار در هر نشست پرسیده می‌شود (RPC امن، رایگان)
+    if (!xpAdminChecked) {
+      xpAdminChecked = true;
+      const s = window.VMiniAuth && window.VMiniAuth.current();
+      if (s) {
+        try { xpAdmin = !!(await restPost('rpc/am_i_admin', { p_token: s.token })); } catch (e) { xpAdmin = false; }
+      }
+    }
     let rows;
     if (xpCat === 'all') {
       // جایگاه ۱ تا ۵: پنج پستِ برتر از نظر نمرهٔ تعامل (بازدید+تپ+لایک+ذخیره) — هر کانالی شانس دیده‌شدن دارد
@@ -1374,8 +1386,42 @@
     } catch (e) {}
   }
 
-  function toggleXpAct(act, pid) {
-    const set = act === 'like' ? xpLiked : xpSaved;
+  // حذف پست تازه‌ها توسط مدیر: تپ اول = «مطمئنی؟»، تپ دوم = حذف با RPC امن (صفر اینوکیشن)
+  async function adminDeleteXpPost(btn) {
+    const pid = Number(btn.dataset.xpid);
+    if (btn.dataset.confirm !== '1') {
+      btn.dataset.confirm = '1';
+      btn.classList.add('arm');
+      btn.innerHTML = `${icon('trash')}<span>مطمئنی؟</span>`;
+      setTimeout(() => {
+        if (btn.isConnected && btn.dataset.confirm === '1') {
+          btn.dataset.confirm = '';
+          btn.classList.remove('arm');
+          btn.innerHTML = `${icon('trash')}<span></span>`;
+        }
+      }, 4000);
+      return;
+    }
+    btn.disabled = true;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    if (!s) { toast('اول وارد شو'); btn.disabled = false; return; }
+    try {
+      const ok = await restPost('rpc/admin_delete_post', { p_post_id: pid, p_token: s.token });
+      if (ok) {
+        xpCache = (xpCache || []).filter((r) => r.id !== pid);
+        delete xpStats[pid];
+        const card = btn.closest('.xp-card');
+        if (card) card.remove();
+        toast('پست حذف شد');
+      } else {
+        toast('دسترسی نداری');
+      }
+    } catch (e) {
+      toast('حذف ناموفق بود');
+    }
+  }
+
+  function toggleXpAct(act, pid) {    const set = act === 'like' ? xpLiked : xpSaved;
     const field = act === 'like' ? 'likes' : 'saves';
     if (set.has(pid)) { set.delete(pid); bumpXpStat(pid, field, -1); }
     else { set.add(pid); bumpXpStat(pid, field, 1); }
@@ -1396,6 +1442,7 @@
     const b = e.target.closest('[data-xpcat]');
     if (b) { xpCat = b.dataset.xpcat; renderExplore(); return; }
     const act = e.target.closest('.xp-act');
+    if (act && act.dataset.act === 'del') { adminDeleteXpPost(act); return; }
     if (act) { toggleXpAct(act.dataset.act, Number(act.dataset.xpid)); return; }
     const go = e.target.closest('.xp-go');
     if (go) {
