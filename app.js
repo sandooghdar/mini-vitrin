@@ -74,6 +74,44 @@
     return res.json();
   }
 
+  // ── وضعیت مدیر (کش در هر نشست) — همهٔ دسترسی‌های مدیر برنامک از این می‌پرسند ──
+  let vminiAdmin = null;
+  async function adminState() {
+    if (vminiAdmin !== null) return vminiAdmin;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    if (!s) return (vminiAdmin = false);
+    try { vminiAdmin = !!(await restPost('rpc/am_i_admin', { p_token: s.token })); } catch (e) { vminiAdmin = false; }
+    return vminiAdmin;
+  }
+  // حذف با دومپ تأیید: تپ اول «مطمئنی؟»، تپ دوم فراخوانی RPC امن
+  async function adminTwoTapDelete(btn, rpc, idArg, okMsg) {
+    if (!btn.dataset.label) btn.dataset.label = (btn.querySelector('span') || {}).textContent || '';
+    if (btn.dataset.confirm !== '1') {
+      btn.dataset.confirm = '1';
+      btn.classList.add('arm');
+      const lbl = btn.querySelector('span');
+      if (lbl) lbl.textContent = 'مطمئنی؟';
+      setTimeout(() => {
+        if (btn.isConnected && btn.dataset.confirm === '1') {
+          btn.dataset.confirm = '';
+          btn.classList.remove('arm');
+          if (lbl) lbl.textContent = btn.dataset.label;
+        }
+      }, 4000);
+      return;
+    }
+    btn.disabled = true;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    if (!s) { toast('اول وارد شو'); btn.disabled = false; return; }
+    try {
+      const ok = await restPost(rpc, { ...idArg, p_token: s.token });
+      if (ok) { toast(okMsg || 'حذف شد'); return true; }
+      toast('دسترسی نداری');
+    } catch (e) { toast('عملیات ناموفق بود'); }
+    btn.disabled = false;
+    return false;
+  }
+
   // ── بازدیدکننده و رأی — عیناً الگوی ویترینم (data.js) ──
   // شناسهٔ رأی‌دهنده: کاربر واردشده → شناسهٔ حسابش (پایدار)؛ وگرنه شناسهٔ مرورگر.
   function browserId() {
@@ -892,6 +930,21 @@
         <div id="answersBox"><div class="loading">در حال بارگذاری…</div></div>
       </div>
       <div id="answerFormBox"></div>`;
+    // حذف نیاز توسط مدیر (دومپ تأیید؛ RPC امن، صفر اینوکیشن)
+    if (await adminState()) {
+      const delRow = document.createElement('div');
+      delRow.className = 'admin-del-row';
+      delRow.innerHTML = `<button class="admin-act no admin-del-btn" id="adminDelNeedBtn" type="button">${icon('trash')}<span>حذف این نیاز (مدیر)</span></button>`;
+      box.appendChild(delRow);
+      const delBtn = $('#adminDelNeedBtn');
+      delBtn.addEventListener('click', async () => {
+        const ok = await adminTwoTapDelete(delBtn, 'rpc/admin_delete_need', { p_need_id: Number(id) }, 'نیاز حذف شد');
+        if (ok) {
+          state.needs = (state.needs || []).filter((x) => String(x.id) !== String(id));
+          location.hash = '#needs';
+        }
+      });
+    }
     // کانال‌ها برای نمایش پاسخ‌ها و دراپ‌داون فرم (REST رایگان)
     let chMap = {};
     try {
@@ -1119,7 +1172,6 @@
   let xpSaved = new Set(JSON.parse(localStorage.getItem('xpSaved') || '[]'));
   // حالت مدیر برای حذف پست تازه‌ها از داخل برنامک (صفر اینوکیشن؛ RPC امن دیتابیس)
   let xpAdmin = false;
-  let xpAdminChecked = false;
   let xpSeen = new Set(JSON.parse(sessionStorage.getItem('xpSeen') || '[]'));
   const xpPersist = () => {
     try {
@@ -1210,13 +1262,7 @@
     }
     renderXpChips();
     // وضعیت مدیر: فقط یک بار در هر نشست پرسیده می‌شود (RPC امن، رایگان)
-    if (!xpAdminChecked) {
-      xpAdminChecked = true;
-      const s = window.VMiniAuth && window.VMiniAuth.current();
-      if (s) {
-        try { xpAdmin = !!(await restPost('rpc/am_i_admin', { p_token: s.token })); } catch (e) { xpAdmin = false; }
-      }
-    }
+    xpAdmin = await adminState();
     let rows;
     if (xpCat === 'all') {
       // جایگاه ۱ تا ۵: پنج پستِ برتر از نظر نمرهٔ تعامل (بازدید+تپ+لایک+ذخیره) — هر کانالی شانس دیده‌شدن دارد
@@ -1389,35 +1435,12 @@
   // حذف پست تازه‌ها توسط مدیر: تپ اول = «مطمئنی؟»، تپ دوم = حذف با RPC امن (صفر اینوکیشن)
   async function adminDeleteXpPost(btn) {
     const pid = Number(btn.dataset.xpid);
-    if (btn.dataset.confirm !== '1') {
-      btn.dataset.confirm = '1';
-      btn.classList.add('arm');
-      btn.innerHTML = `${icon('trash')}<span>مطمئنی؟</span>`;
-      setTimeout(() => {
-        if (btn.isConnected && btn.dataset.confirm === '1') {
-          btn.dataset.confirm = '';
-          btn.classList.remove('arm');
-          btn.innerHTML = `${icon('trash')}<span></span>`;
-        }
-      }, 4000);
-      return;
-    }
-    btn.disabled = true;
-    const s = window.VMiniAuth && window.VMiniAuth.current();
-    if (!s) { toast('اول وارد شو'); btn.disabled = false; return; }
-    try {
-      const ok = await restPost('rpc/admin_delete_post', { p_post_id: pid, p_token: s.token });
-      if (ok) {
-        xpCache = (xpCache || []).filter((r) => r.id !== pid);
-        delete xpStats[pid];
-        const card = btn.closest('.xp-card');
-        if (card) card.remove();
-        toast('پست حذف شد');
-      } else {
-        toast('دسترسی نداری');
-      }
-    } catch (e) {
-      toast('حذف ناموفق بود');
+    const ok = await adminTwoTapDelete(btn, 'rpc/admin_delete_post', { p_post_id: pid }, 'پست حذف شد');
+    if (ok) {
+      xpCache = (xpCache || []).filter((r) => r.id !== pid);
+      delete xpStats[pid];
+      const card = btn.closest('.xp-card');
+      if (card) card.remove();
     }
   }
 
@@ -1558,6 +1581,21 @@
         ${b.link ? `<a class="btn-primary detail-link" href="${esc(b.link)}">مشاهده در ایتا</a>` : ''}
         <p class="disclaimer">مینی‌ویترین فقط نمایشگر آگهی است؛ معامله در ایتا و مستقیم با فروشنده انجام می‌شود و مسئولیت آن با طرفین معامله است. <a href="#terms">قوانین کامل</a></p>
       </div>`;
+    // حذف کسب‌وکار توسط مدیر (دومپ تأیید؛ RPC امن، صفر اینوکیشن)
+    if (await adminState()) {
+      const delRow = document.createElement('div');
+      delRow.className = 'admin-del-row';
+      delRow.innerHTML = `<button class="admin-act no admin-del-btn" id="adminDelBizBtn" type="button">${icon('trash')}<span>حذف این کسب‌وکار (مدیر)</span></button>`;
+      box.appendChild(delRow);
+      const delBtn = $('#adminDelBizBtn');
+      delBtn.addEventListener('click', async () => {
+        const ok = await adminTwoTapDelete(delBtn, 'rpc/admin_delete_business', { p_biz_id: Number(id) }, 'کسب‌وکار حذف شد');
+        if (ok) {
+          state.businesses = (state.businesses || []).filter((x) => String(x.id) !== String(id));
+          location.hash = '#biz';
+        }
+      });
+    }
     const copyBtn = $('#copyContact');
     if (copyBtn) copyBtn.onclick = async () => {
       try { await navigator.clipboard.writeText(b.contact); toast('کپی شد'); }
@@ -1566,6 +1604,58 @@
   }
 
   // ── حساب: ورود با ایتا (initData) یا وضعیت واردشده + نیازهای من (REST رایگان) ──
+  // پنل مدیریت داخل برنامک: فهرست ثبت‌های در انتظار + تأیید/رد (RPC امن، صفر اینوکیشن)
+  let adminPendingCache = null;
+  async function renderAdminPending() {
+    const box = $('#adminPendingBox');
+    if (!box) return;
+    if (!adminPendingCache) {
+      const s = window.VMiniAuth && window.VMiniAuth.current();
+      try {
+        adminPendingCache = (await restPost('rpc/admin_pending_submissions', { p_token: s.token })) || [];
+      } catch (e) {
+        box.innerHTML = '<div class="empty">دریافت ثبت‌های در انتظار ناموفق بود</div>';
+        return;
+      }
+    }
+    box.innerHTML = (adminPendingCache || []).length
+      ? adminPendingCache.map((r) => `
+          <div class="mysub-item">
+            <div class="mysub-row">
+              <b>${esc(r.name)}</b>
+              <span class="chip" style="background:#FFFBEB;color:#B45309">${r.kind === 'business' ? 'کسب‌وکار' : r.kind === 'group' ? 'گروه' : 'کانال'}</span>
+            </div>
+            <div class="verify-text" style="margin:6px 0 4px" dir="auto">${esc(r.link)}${r.city ? ' · ' + esc(r.city) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}</div>
+            <div class="admin-act-row">
+              <button class="admin-act ok" data-subact="approve" data-subid="${r.id}" type="button">تأیید</button>
+              <button class="admin-act no" data-subact="reject" data-subid="${r.id}" type="button">رد</button>
+            </div>
+          </div>`).join('')
+      : '<div class="empty">ثبت در انتظاری نیست؛ همه‌چیز بررسی شده است</div>';
+  }
+  async function onAdminSubAction(e) {
+    const b = e.target.closest('[data-subact]');
+    if (!b) return;
+    const sid = Number(b.dataset.subid);
+    const approve = b.dataset.subact === 'approve';
+    if (approve && b.dataset.confirm !== '1') {
+      b.dataset.confirm = '1';
+      b.textContent = 'مطمئنی؟';
+      setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = 'تأیید'; } }, 4000);
+      return;
+    }
+    b.disabled = true;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    try {
+      const ok = await restPost('rpc/admin_review_submission', { p_sub_id: sid, p_approve: approve, p_token: s.token });
+      if (ok) {
+        adminPendingCache = (adminPendingCache || []).filter((r) => r.id !== sid);
+        toast(approve ? 'تأیید شد و در ویترین آمد' : 'رد شد');
+        renderAdminPending();
+      } else { toast('دسترسی نداری'); b.disabled = false; }
+    } catch (err) { toast('عملیات ناموفق بود'); b.disabled = false; }
+  }
+
   async function renderAccount() {
     const box = $('#view-account');
     // اکانت فعال ایتا ممکن است از آخرین بار عوض شده باشد؛ نشست کهنه را می‌گیریم
@@ -1601,6 +1691,11 @@
         <div class="section">
           <div class="section-head"><h2>ذخیره‌شده‌های من</h2></div>
           <div id="myBookmarksBox"><div class="loading">در حال بارگذاری…</div></div>
+        </div>
+        <div class="section" id="adminSec" hidden>
+          <div class="section-head"><h2>مدیریت مینی‌ویترین</h2></div>
+          <p class="admin-hint">ثبت‌های در انتظار بررسی؛ تأیید یا رد از همین‌جا، بدون پنل و بدون اینوکیشن</p>
+          <div id="adminPendingBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
       $('#inviteBtn').onclick = () => {
@@ -1674,6 +1769,14 @@
       termsRow.className = 'terms-link-row';
       termsRow.innerHTML = '<a href="#terms">قوانین و سلب مسئولیت مینی‌ویترین</a>';
       box.appendChild(termsRow);
+      // بخش مدیریت: فقط برای مدیر (RPC امن، صفر اینوکیشن)
+      try {
+        if (await adminState()) {
+          $('#adminSec').hidden = false;
+          await renderAdminPending();
+          $('#adminPendingBox').addEventListener('click', onAdminSubAction);
+        }
+      } catch (e) {}
       return;
     }
     if (window.VMiniAuth.inEitaa()) {
