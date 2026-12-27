@@ -15,8 +15,8 @@ window.MINI_CONFIG = {
     service:       { label: 'خدمات',     color: '#3B82F6', icon: 'service' },
     education:     { label: 'آموزشی',    color: '#10B981', icon: 'education' },
     entertainment: { label: 'سرگرمی',    color: '#8B5CF6', icon: 'entertainment' },
-    news:          { label: 'خبری',      color: '#6B7280', icon: 'news' },
-    local:         { label: 'محلی',      color: '#0F766E', icon: 'local' },
+    news:          { label: 'خبری',      color: '#DC2626', icon: 'news' },
+    local:         { label: 'محلی',      color: '#795548', icon: 'local' },
   },
 
   // ===== پشتیبان ثابت (اگر جدول slides/businesses خالی بود یا خواندن نشد) =====

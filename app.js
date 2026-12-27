@@ -573,8 +573,8 @@
           <div class="feat-photo__shade"></div>
           <div class="feat-photo__chips">
             <span class="feat-chip feat-chip--cat" style="background:${cat.color}1A;border-color:${cat.color}40;color:${cat.color}">${icon('pin')} ${esc(cat.label)}</span>
-            ${members ? `<span class="feat-chip">${fmtMembers(members)} عضو</span>` : ''}
-            <span class="feat-cta">مشاهده کانال ←</span>
+            ${members ? `<span class="feat-chip" style="color:${cat.color}">${fmtMembers(members)} عضو</span>` : ''}
+            <span class="feat-cta" style="background:${cat.color}">مشاهده کانال ←</span>
           </div>
         </div>
       </div>`;
@@ -727,8 +727,8 @@
     service: ['#EAF4FE', '#D7E9FC'],
     education: ['#EBFAF0', '#D9F4E3'],
     entertainment: ['#F3EEFD', '#E5DBFA'],
-    news: ['#FDEEF2', '#F9DCE4'],
-    local: ['#E6F8FE', '#D4F2FB'],
+    news: ['#FDECEC', '#F9D7D7'],
+    local: ['#F3EBE4', '#E7D9CC'],
   };
   const TILE_ICONS = {
     shopping: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-shopping" x1="14" y1="12" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FB923C"/><stop offset="100%" stop-color="#EA580C"/></linearGradient></defs><path d="M24 20V16C24 11.6 27.6 8 32 8C36.4 8 40 11.6 40 16V20" stroke="#EA580C" stroke-width="4.5" stroke-linecap="round"/><path d="M14 22C14 19.8 15.8 18 18 18H46C48.2 18 50 19.8 50 22L47.5 47C47.2 49.8 44.8 52 42 52H22C19.2 52 16.8 49.8 16.5 47L14 22Z" fill="url(#tg-shopping)"/></svg>`,
@@ -736,7 +736,7 @@
     education: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-education" x1="12" y1="12" x2="52" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#34D399"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs><path d="M32 17C27 13 20 12 13 13v35c7-1 14 0 19 4 5-4 12-5 19-4V13c-7-1-14 0-19 4Z" fill="url(#tg-education)"/><path d="M32 17v35" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".75"/></svg>`,
     entertainment: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-entertainment" x1="12" y1="20" x2="52" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#A78BFA"/><stop offset="100%" stop-color="#6D28D9"/></linearGradient></defs><rect x="10" y="21" width="44" height="25" rx="12.5" fill="url(#tg-entertainment)"/><path d="M22 29v9M17.5 33.5h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="30.5" r="2.5" fill="#fff"/><circle cx="47.5" cy="36.5" r="2.5" fill="#fff"/></svg>`,
     news: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-news" x1="12" y1="14" x2="52" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FB7185"/><stop offset="100%" stop-color="#E11D48"/></linearGradient></defs><path d="M14 27L44 14V46L14 33V27Z" fill="url(#tg-news)"/><rect x="10" y="26" width="8" height="8" rx="3" fill="#BE123C"/><path d="M19 34L22 48C22.4 49.5 23.8 50 25 50H28L25 35L19 34Z" fill="#E11D48"/><path d="M50 20L55 17M51 30H57M50 40L55 43" stroke="#FB7185" stroke-width="3" stroke-linecap="round"/></svg>`,
-    local: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-local" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#2DD4BF"/><stop offset="100%" stop-color="#0F766E"/></linearGradient></defs><path d="M32 9c-9.4 0-17 7.6-17 17 0 12.5 17 29 17 29s17-16.5 17-29c0-9.4-7.6-17-17-17Z" fill="url(#tg-local)"/><circle cx="32" cy="26" r="6.5" fill="#fff" opacity=".92"/></svg>`,
+    local: `<svg viewBox="0 0 64 64" fill="none"><defs><linearGradient id="tg-local" x1="14" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#A1887F"/><stop offset="100%" stop-color="#5D4037"/></linearGradient></defs><path d="M32 9c-9.4 0-17 7.6-17 17 0 12.5 17 29 17 29s17-16.5 17-29c0-9.4-7.6-17-17-17Z" fill="url(#tg-local)"/><circle cx="32" cy="26" r="6.5" fill="#fff" opacity=".92"/></svg>`,
   };
 
   function renderCatChips() {
