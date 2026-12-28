@@ -153,7 +153,6 @@ declare
   final5     bigint[];
   v_slot     int;
   v_lock_id  bigint;
-  v_q_id     bigint;
 begin
   -- ۱) نوبت‌ها: شروع و پایان‌های رسیده را وضعیت‌گذاری کن
   update featured_queue set status = 'active'
@@ -186,7 +185,7 @@ begin
     order by picked_at desc
     limit 1;
 
-  -- ۳) قفل‌های منقضی‌شده (زمان‌دار) دیگر معتبر نیستند
+  -- ۳) کانال‌های قفل‌شده و نوبتی از رتبه‌بندی آزاد کنار می‌روند
   with base as (
     select c.id,
       ( 0.30 * coalesce(nullif(c.votes, 0)::numeric / nullif(max_votes, 0), 0)
