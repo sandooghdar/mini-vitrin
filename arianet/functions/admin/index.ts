@@ -550,6 +550,27 @@ Deno.serve(async (req) => {
       if (!id || !["queued", "active", "done"].includes(status)) {
         return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       }
+      // گارد جایگاه: در هر جایگاه فقط یک تبلیغ فعال. اگر جایگاه اشغال باشد،
+      // تبلیغ به‌جای فعال‌سازی به نوبت می‌رود و پیام روشن برمی‌گردد.
+      if (status === "active") {
+        const self = (await restSelect("explore_ads", `select=slot&limit=1&id=eq.${id}`))[0] as
+          | { slot?: number }
+          | undefined;
+        if (!self?.slot) return json({ ok: false, error: "تبلیغ پیدا نشد" }, 404);
+        const occ = (await restSelect(
+          "explore_ads",
+          `select=id,title&slot=eq.${self.slot}&status=eq.active&id=neq.${id}&limit=1`,
+        )) as Array<Record<string, unknown>>;
+        if (occ.length > 0) {
+          const q = await restPatchReturning("explore_ads", `id=eq.${id}`, { status: "queued" });
+          return json({
+            ok: true,
+            queued: true,
+            message: `جایگاه ${self.slot} در حال حاضر اشغال است («${occ[0]?.title || ""}» فعال است)؛ این تبلیغ به نوبت رفت و پس از پایان تبلیغ فعلی همان جایگاه خودکار فعال می‌شود.`,
+            row: q[0] || { id, status: "queued" },
+          });
+        }
+      }
       const patch: Record<string, unknown> = { status };
       // فعال‌سازی: شمارندهٔ بازدید صفر و گزارش دورهٔ قبل پاک می‌شود تا چرخش
       // خودکار تبلیغ را بلافاصله «پایان‌یافته» نکند (بازدیدِ مانده از سقف قبلی)

@@ -782,8 +782,20 @@
       // ── جایگاه ویژهٔ اکسپلور ──
       if (act === 'xActivate' || act === 'xDone' || act === 'xQueue') {
         const st = act === 'xActivate' ? 'active' : act === 'xDone' ? 'done' : 'queued';
+        if (act === 'xActivate') {
+          // پرسش جایگاه: فعال‌سازی همیشه با نام جایگاه و باخبرشدن از اشغال بودن آن
+          const rows = ((cache || {}).explore_ads || []);
+          const r = rows.find((x) => Number(x.id) === id);
+          const slot = r ? r.slot : '?';
+          const occ = rows.find((x) => Number(x.id) !== id && x.slot === slot && x.status === 'active');
+          const msg = occ
+            ? `جایگاه ${slot} در حال حاضر اشغال است («${occ.title}» فعال است).\nاین تبلیغ به نوبت می‌رود و پس از پایان تبلیغ فعلی، همان جایگاه خودکار فعال می‌شود.\nادامه؟`
+            : `این تبلیغ در جایگاه ${slot} فعال شود؟`;
+          if (!confirm(msg)) { b.disabled = false; return; }
+        }
         const d = await api('setExploreAdStatus', { id, status: st });
         applyEdit('explore_ads', id, (d && d.row) || { id, status: st });
+        if (d && d.queued) alert(d.message || 'جایگاه اشغال بود؛ تبلیغ به نوبت رفت');
       }
       if (act === 'xEdit') {
         const r = ((cache || {}).explore_ads || []).find((x) => Number(x.id) === id);
