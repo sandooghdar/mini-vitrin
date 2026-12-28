@@ -1,8 +1,5 @@
 -- ادامهٔ اصلاح: channels.votes از نوع bigint است ولی خروجی تابع integer اعلام شده بود
 -- (42804 در ستون نهم). تبدیل صریح به integer در انتخاب نهایی.
--- اصلاح featured_channels: ارجاع‌های بدون پیشوند به ستون‌های جدول channels
--- با متغیرهای خروجی RETURNS TABLE تضاد می‌گرفتند (42702) و پستگریست ۴۰۰ می‌داد.
--- فقط سه پرس‌وجوی نرمال‌سازی امتیازها پیشوند می‌گیرند؛ بقیهٔ بدنه دست‌نخورده است.
 create or replace function public.featured_channels()
 returns table (id bigint, name text, kind text, category text, link text, description text,
                avatar_char text, member_count bigint, votes integer, views_avg numeric,
