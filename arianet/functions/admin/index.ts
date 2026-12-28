@@ -33,6 +33,11 @@ const ACTIONS = [
   "editRow",              // ویرایش نام/متن یک ردیف از هر جدول
   "deleteRow",            // حذف ردیف از هر جدول (همهٔ تب‌ها)
   "bulkDelete",           // حذف گروهی چند ردیف با یک فراخوانی (صرفه‌جویی اینوکیشن)
+  "featuredOverview",     // منتخب‌ها: پنج کانال برتر + قفل‌ها + نوبت‌ها
+  "lockFeatured",         // منتخب‌ها: قفل دستی/زمان‌دار یک جایگاه
+  "unlockFeatured",       // منتخب‌ها: آزادسازی یک جایگاه
+  "queueFeatured",        // منتخب‌ها: ثبت نوبت برای یک جایگاه
+  "queueCancelFeatured",  // منتخب‌ها: لغو یک نوبت
 ];
 
 function json(body: unknown, status = 200): Response {
@@ -148,6 +153,28 @@ Deno.serve(async (req) => {
     });
     if (!res.ok) throw new Error(`ویرایش ${table}: HTTP ${res.status}`);
     return (await res.json()) as Record<string, unknown>[];
+  }
+
+  // فراخوانی یک تابع RPC (مثلاً featured_channels که خودش می‌نویسد)
+  async function restRpc(name: string, payload: unknown): Promise<unknown> {
+    const res = await fetch(`${REST}/rpc/${name}`, {
+      method: "POST",
+      headers: baseHeaders,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`rpc ${name}: HTTP ${res.status}`);
+    const t = await res.text();
+    return t ? JSON.parse(t) : null;
+  }
+
+  // درج/به‌روزرسانی (upsert) روی جدولی با کلید یکتا — برای قفل جایگاه منتخب
+  async function restUpsert(table: string, payload: unknown): Promise<void> {
+    const res = await fetch(`${REST}/${table}`, {
+      method: "POST",
+      headers: { ...baseHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`upsert ${table}: HTTP ${res.status}`);
   }
 
   // تأیید یک ثبت → ساخت ردیف نهایی (کانال یا کسب‌وکار) با چک تکرار لینک.
@@ -510,6 +537,53 @@ Deno.serve(async (req) => {
       }
       const rows = await restPatchReturning("explore_ads", `id=eq.${id}`, patch);
       return json({ ok: true, row: rows[0] || { id, status } });
+    }
+
+    if (action === "featuredOverview") {
+      const picks = await restRpc("featured_channels", {});
+      const locks = await restSelect("featured_locks", "select=*&order=slot.asc");
+      const queue = await restSelect("featured_queue", "select=*&order=start_at.asc");
+      return json({ ok: true, picks, locks, queue });
+    }
+
+    if (action === "lockFeatured") {
+      const { slot, channel_id, unlock_at } = body as { slot: number; channel_id: number; unlock_at?: string | null };
+      if (!slot || slot < 1 || slot > 5 || !channel_id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      await restUpsert("featured_locks", {
+        slot,
+        channel_id,
+        lock_type: unlock_at ? "timed" : "manual",
+        unlock_at: unlock_at || null,
+      });
+      return json({ ok: true });
+    }
+
+    if (action === "unlockFeatured") {
+      const { slot } = body as { slot: number };
+      if (!slot || slot < 1 || slot > 5) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      await restDelete("featured_locks", `slot=eq.${slot}`);
+      return json({ ok: true });
+    }
+
+    if (action === "queueFeatured") {
+      const { slot, channel_id, start_at, end_at, mode } = body as {
+        slot: number; channel_id: number; start_at: string; end_at: string; mode?: string;
+      };
+      if (!slot || slot < 1 || slot > 5 || !channel_id || !start_at || !end_at) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      if (new Date(end_at) <= new Date(start_at)) return json({ ok: false, error: "پایان باید بعد از شروع باشد" }, 400);
+      const row = await restInsertReturning("featured_queue", {
+        slot, channel_id, start_at, end_at, mode: mode === "replace" ? "replace" : "temp",
+      });
+      return json({ ok: true, row });
+    }
+
+    if (action === "queueCancelFeatured") {
+      const { id } = body as { id: number };
+      if (!id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      await restPatchReturning("featured_queue", `id=eq.${id}&status=in.(waiting,active)`, { status: "cancelled" });
+      return json({ ok: true });
     }
 
     return json({ ok: false, error: "به نقطهٔ غیرقابل‌دسترس رسید" }, 500);

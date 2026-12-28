@@ -572,7 +572,7 @@
           ${featScene()}
           <div class="feat-photo__shade"></div>
           <div class="feat-photo__chips">
-            <span class="feat-chip feat-chip--cat" style="background:${cat.color}1A;border-color:${cat.color}40;color:${cat.color}">${icon('pin')} ${esc(cat.label)}</span>
+            <span class="feat-chip feat-chip--cat" style="background:${cat.color};border-color:rgba(255,255,255,.9);color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.6)">${icon('pin')} ${esc(cat.label)}</span>
             ${members ? `<span class="feat-chip" style="color:${cat.color}">${fmtMembers(members)} عضو</span>` : ''}
             <span class="feat-cta" style="background:${cat.color}">مشاهده کانال ←</span>
           </div>
@@ -1864,8 +1864,190 @@
       return;
     }
     const rows = admFiltered(adm.tab);
+    if (adm.tab === 'featured') { renderAdmFeatured(); return; }
     if (!rows.length) { box.innerHTML = '<div class="empty">موردی در این بخش نیست</div>'; return; }
     box.innerHTML = rows.map((r) => admRow(adm.tab, r)).join('');
+  }
+
+  // ─── مدیریت منتخب‌ها (برترین‌های این هفته): قفل، نوبت، گزارش ──────
+  const admFeat = { picks: [], overview: { locks: [], queue: [] }, ready: false, form: null };
+
+  async function loadAdmFeatured() {
+    if (admFeat.ready) return;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    const [pk, ov] = await Promise.allSettled([
+      restPost('rpc/featured_channels', {}),
+      restPost('rpc/admin_featured_overview', { p_token: s.token })
+    ]);
+    admFeat.picks = pk.status === 'fulfilled' ? (pk.value || []) : [];
+    admFeat.overview = ov.status === 'fulfilled' && ov.value ? ov.value : { locks: [], queue: [] };
+    admFeat.ready = true;
+  }
+
+  function admFeatBadge(slot) {
+    const lock = (admFeat.overview.locks || []).find((l) => l.slot === slot);
+    if (lock) {
+      const until = lock.lock_type === 'timed' && lock.unlock_at
+        ? ' تا ' + Jalali.format(new Date(lock.unlock_at), true) : '';
+      return `<span class="adm-feat__lock">🔒 قفل ${lock.lock_type === 'timed' ? 'زمان‌دار' : 'دستی'}${until}</span>`;
+    }
+    const q = (admFeat.overview.queue || []).find((x) => x.slot === slot && x.status === 'active');
+    if (q) return '<span class="adm-feat__queue">⏱ نوبت فعال</span>';
+    return '<span class="adm-feat__free">آزاد (الگوریتم)</span>';
+  }
+
+  function renderAdmFeatured() {
+    const box = $('#admList');
+    if (!box) return;
+    if (!admFeat.ready) {
+      box.innerHTML = '<div class="loading">در حال بارگذاری منتخب‌ها…</div>';
+      loadAdmFeatured().then(renderAdmFeatured);
+      return;
+    }
+    let html = `<div class="adm-feat__bar">
+      <button type="button" class="adm-feat__rep" data-featact="report">📋 گزارش منتخب‌ها</button>
+      <button type="button" class="adm-feat__re" data-featact="reload">به‌روزرسانی</button>
+    </div>`;
+    for (let i = 1; i <= 5; i++) {
+      const ch = admFeat.picks[i - 1];
+      const queues = (admFeat.overview.queue || []).filter((x) => x.slot === i);
+      html += `<div class="adm-feat">
+        <div class="adm-feat__head"><b>جایگاه ${faDigits(i)}</b>${admFeatBadge(i)}</div>
+        <div class="adm-feat__ch">${ch ? esc(ch.name) : '<span class="muted">— خالی —</span>'}</div>
+        <div class="adm-feat__acts">
+          <button type="button" data-featact="lock" data-slot="${i}">🔒 قفل</button>
+          <button type="button" data-featact="unlock" data-slot="${i}">🔓 آزاد</button>
+          <button type="button" data-featact="queue" data-slot="${i}">⏱ نوبت</button>
+        </div>
+        ${queues.map((x) => `
+          <div class="adm-feat__qrow">
+            <span>نوبت: ${esc(x.channel_name)} — ${x.mode === 'replace' ? 'جایگزینی دائمی' : 'موقت'}</span>
+            <small>${Jalali.format(new Date(x.start_at), true)} تا ${Jalali.format(new Date(x.end_at), true)}</small>
+            <button type="button" data-featact="qcancel" data-qid="${x.id}">لغو</button>
+          </div>`).join('')}
+      </div>`;
+    }
+    html += admFeat.form || '';
+    box.innerHTML = html;
+  }
+
+  function admFeatChannelSelect(id) {
+    return `<select id="${id}">${adm.data.channels.filter((c) => c.status === 'approved')
+      .map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`;
+  }
+
+  function admFeatOpenForm(slot, action) {
+    const lock = (admFeat.overview.locks || []).find((l) => l.slot === slot);
+    if (action === 'lock') {
+      admFeat.form = `<div class="adm-feat__form" id="admFeatForm">
+        <b>قفل جایگاه ${faDigits(slot)}</b>
+        ${admFeatChannelSelect('admFeatCh')}
+        <select id="admFeatType"><option value="manual">قفل دستی (تا آزادسازی)</option><option value="timed">قفل زمان‌دار</option></select>
+        <input id="admFeatUntil" readonly placeholder="تاریخ و ساعت پایان (شمسی)" style="display:none">
+        <div class="adm-feat__fbtns">
+          <button type="button" data-featact="locksave" data-slot="${slot}">ثبت قفل</button>
+          <button type="button" data-featact="fcancel">انصراف</button>
+        </div></div>`;
+    } else if (action === 'queue') {
+      admFeat.form = `<div class="adm-feat__form" id="admFeatForm">
+        <b>ثبت نوبت جایگاه ${faDigits(slot)}</b>
+        ${admFeatChannelSelect('admFeatCh')}
+        <input id="admFeatStart" readonly placeholder="شروع (تاریخ و ساعت شمسی)">
+        <input id="admFeatEnd" readonly placeholder="پایان (تاریخ و ساعت شمسی)">
+        <select id="admFeatMode"><option value="temp">موقت (با پایان نوبت، کانال قفل برمی‌گردد)</option><option value="replace">جایگزینی دائمی</option></select>
+        <div class="adm-feat__fbtns">
+          <button type="button" data-featact="queuesave" data-slot="${slot}">ثبت نوبت</button>
+          <button type="button" data-featact="fcancel">انصراف</button>
+        </div></div>`;
+    } else admFeat.form = null;
+    renderAdmFeatured();
+    const until = $('#admFeatUntil'), start = $('#admFeatStart'), end = $('#admFeatEnd');
+    const bindPicker = (inp) => { if (inp) inp.onclick = () => Jalali.picker({ anchor: inp, withTime: true, value: inp.__d, onPick: (d) => { inp.__d = d; inp.value = Jalali.format(d, true); } }); };
+    bindPicker(until); bindPicker(start); bindPicker(end);
+    const type = $('#admFeatType');
+    if (type) type.onchange = () => { $('#admFeatUntil').style.display = type.value === 'timed' ? '' : 'none'; };
+  }
+
+  function admFeatReport() {
+    const lines = ['📊 گزارش منتخب‌های ویترین مینی — ' + Jalali.format(new Date(), false), ''];
+    lines.push('کانال‌های برترین این هفته:');
+    admFeat.picks.forEach((c, i) => {
+      const lock = (admFeat.overview.locks || []).find((l) => l.slot === i + 1);
+      const st = lock ? (lock.lock_type === 'timed' ? '🔒 زمان‌دار تا ' + Jalali.format(new Date(lock.unlock_at), true) : '🔒 قفل دستی') : 'آزاد';
+      lines.push(`${faDigits(i + 1)}. ${c.name} (${st})`);
+    });
+    const qs = (admFeat.overview.queue || []);
+    if (qs.length) {
+      lines.push('', 'نوبت‌های ثبت‌شده:');
+      qs.forEach((x) => lines.push(`• جایگاه ${faDigits(x.slot)}: ${x.channel_name} — ${x.mode === 'replace' ? 'جایگزینی دائمی' : 'موقت'} — ${Jalali.format(new Date(x.start_at), true)} تا ${Jalali.format(new Date(x.end_at), true)}`));
+    } else lines.push('', 'نوبت فعالی ثبت نشده است.');
+    lines.push('', 'قانون: کانال قفل‌شده با الگوریتم عوض نمی‌شود؛ فقط جایگاه‌های آزاد می‌چرخند.');
+    return lines.join('\n');
+  }
+
+  async function onAdmFeatAction(e) {
+    const btn = e.target.closest('[data-featact]');
+    if (!btn) return;
+    const act = btn.dataset.featact, slot = +btn.dataset.slot, qid = btn.dataset.qid;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    const token = s.token;
+    const chSel = $('#admFeatCh');
+    const chId = chSel ? +chSel.value : 0;
+    if (act === 'lock') { admFeatOpenForm(slot, 'lock'); return; }
+    if (act === 'queue') { admFeatOpenForm(slot, 'queue'); return; }
+    if (act === 'fcancel') { admFeat.form = null; renderAdmFeatured(); return; }
+    if (act === 'reload') { admFeat.ready = false; admFeat.form = null; renderAdmFeatured(); return; }
+    if (act === 'locksave') {
+      const type = $('#admFeatType').value;
+      const untilInp = $('#admFeatUntil');
+      if (type === 'timed' && !untilInp.__d) { toast('تاریخ و ساعت پایان را انتخاب کن'); return; }
+      const ok = await restPost('rpc/admin_lock_featured', {
+        p_slot: slot, p_channel_id: chId, p_token: token,
+        p_unlock_at: type === 'timed' ? untilInp.__d.toISOString() : null
+      });
+      admFeat.form = null; admFeat.ready = false;
+      toast(ok === true ? 'قفل ثبت شد 🔒' : 'ثبت قفل ناموفق بود');
+      renderAdmFeatured(); return;
+    }
+    if (act === 'queuesave') {
+      const st = $('#admFeatStart'), en = $('#admFeatEnd');
+      if (!st.__d || !en.__d) { toast('هر دو زمان شروع و پایان را انتخاب کن'); return; }
+      if (en.__d <= st.__d) { toast('پایان باید بعد از شروع باشد'); return; }
+      const rid = await restPost('rpc/admin_queue_featured', {
+        p_slot: slot, p_channel_id: chId, p_token: token,
+        p_start_at: st.__d.toISOString(), p_end_at: en.__d.toISOString(), p_mode: $('#admFeatMode').value
+      });
+      admFeat.form = null; admFeat.ready = false;
+      toast(rid && rid > 0 ? 'نوبت ثبت شد ⏱' : 'ثبت نوبت ناموفق بود');
+      renderAdmFeatured(); return;
+    }
+    if (act === 'qcancel') {
+      const ok = await restPost('rpc/admin_queue_cancel', { p_id: +qid, p_token: token });
+      admFeat.ready = false;
+      toast(ok === true ? 'نوبت لغو شد' : 'لغو ناموفق بود');
+      renderAdmFeatured(); return;
+    }
+    if (act === 'report') {
+      const text = admFeatReport();
+      if (navigator.share) {
+        navigator.share({ title: 'گزارش منتخب‌ها', text }).catch((er) => { if (er && er.name !== 'AbortError') copyFeatReport(text); });
+      } else copyFeatReport(text);
+      return;
+    }
+  }
+
+  function copyFeatReport(text) {
+    const done = () => toast('گزارش کپی شد 📋');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else fallbackCopy(text, done);
+  }
+
+  function fallbackCopy(text, done) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { toast('کپی ممکن نشد'); }
+    ta.remove();
   }
 
   function bindAdminPanel() {
@@ -1891,6 +2073,7 @@
     $('#admCat').addEventListener('change', (e) => { adm.cat = e.target.value; renderAdmList(); });
     $('#admSort').addEventListener('change', (e) => { adm.sort = e.target.value; renderAdmList(); });
     $('#admList').addEventListener('click', onAdmAction);
+    $('#admList').addEventListener('click', onAdmFeatAction);
   }
 
   async function onAdmAction(e) {
@@ -2006,6 +2189,7 @@
             <button type="button" data-tab="businesses">کسب‌وکارها <b id="admN-businesses"></b></button>
             <button type="button" data-tab="needs">نیازها <b id="admN-needs"></b></button>
             <button type="button" data-tab="posts">پست‌ها <b id="admN-posts"></b></button>
+            <button type="button" data-tab="featured">منتخب‌ها</button>
           </div>
           <div id="admList"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;

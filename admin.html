@@ -63,6 +63,7 @@
     <button data-tab="needs">نیازها</button>
     <button data-tab="bizs">کسب‌وکار</button>
     <button data-tab="ads">تبلیغات</button>
+    <button data-tab="feat">منتخب</button>
   </div>
   <div class="row" style="margin-bottom:10px">
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
@@ -78,6 +79,7 @@
 
 <div id="toast" role="status"></div>
 <script src="config.js?v=4"></script>
+<script src="jalali.js?v=61"></script>
 <script>
 (function () {
   'use strict';
@@ -270,7 +272,7 @@
         <input id="xAdLink" placeholder="لینک ایتا (مثل https://eitaa.com/name)" />
         <input id="xAdTitle" placeholder="عنوان (خالی = خودکار از کانال)" />
         <input id="xAdTarget" type="number" inputmode="numeric" placeholder="سقف بازدید (خالی = بی‌سقف)" />
-        <input id="xAdEnd" type="datetime-local" placeholder="زمان پایان (اختیاری)" />
+        <input id="xAdEnd" readonly placeholder="زمان پایان (اختیاری — تقویم شمسی)" />
         <input id="xAdBanner" type="file" accept="image/*" />
       </div>
       <div class="meta" id="xAdBannerName"></div>
@@ -281,14 +283,14 @@
   function xAdRow(r) {
     const rep = r.report || {};
     const repTxt = r.status === 'done'
-      ? `<div class="meta">گزارش: ${rep.reason === 'views' ? 'پایان با رسیدن به سقف بازدید' : rep.reason === 'manual' ? 'پایان دستی' : 'پایان با رسیدن زمان'} — بازدید: ${faNum(r.views || 0)}${rep.target_views ? ' از ' + faNum(rep.target_views) : ''}${rep.ended_at ? ' — پایان: ' + new Date(rep.ended_at).toLocaleString('fa-IR') : ''}</div>`
+      ? `<div class="meta">گزارش: ${rep.reason === 'views' ? 'پایان با رسیدن به سقف بازدید' : rep.reason === 'manual' ? 'پایان دستی' : 'پایان با رسیدن زمان'} — بازدید: ${faNum(r.views || 0)}${rep.target_views ? ' از ' + faNum(rep.target_views) : ''}${rep.ended_at ? ' — پایان: ' + Jalali.format(new Date(rep.ended_at), true) : ''}</div>`
       : '';
     return `<div class="card">
       <div class="name">جایگاه ${faNum(r.slot)} — ${esc(r.title)} <span class="badge b-${r.status === 'active' ? 'active' : r.status === 'queued' ? 'pending' : 'done'}">${XAD_STATUS[r.status] || esc(r.status)}</span></div>
       ${r.banner_url ? `<img src="${esc(r.banner_url)}" alt="بنر" style="max-width:100%;max-height:90px;border-radius:10px;margin:6px 0" />` : ''}
       <div class="meta">لینک: <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></div>
-      <div class="meta">بازدید: ${faNum(r.views || 0)}${r.target_views ? ' / سقف ' + faNum(r.target_views) : ''}${r.end_at ? ' — پایان: ' + new Date(r.end_at).toLocaleString('fa-IR') : ''}</div>
-      <div class="meta">شروع: ${new Date(r.started_at || r.created_at).toLocaleString('fa-IR')}</div>
+      <div class="meta">بازدید: ${faNum(r.views || 0)}${r.target_views ? ' / سقف ' + faNum(r.target_views) : ''}${r.end_at ? ' — پایان: ' + Jalali.format(new Date(r.end_at), true) : ''}</div>
+      <div class="meta">شروع: ${Jalali.format(new Date(r.started_at || r.created_at), true)}</div>
       ${repTxt}
       <div class="row">
         ${r.status !== 'active' ? `<button class="btn-g" data-act="xActivate" data-id="${r.id}">فعال‌سازی</button>` : ''}
@@ -429,6 +431,12 @@
         // سفارش‌های تبلیغ متن بیو (جدول ads) موقتاً از پنل پنهان شد؛ داده‌ها محفوظ‌اند
         $('#list').innerHTML = xAdFormHtml() + '<div class="name" style="margin:10px 2px">تبلیغ‌های جایگاه ویژهٔ اکسپلور</div>'
           + ((d.explore_ads && d.explore_ads.length) ? filterRows(d.explore_ads).map(xAdRow).join('') : '<div class="card meta">تبلیغی در جایگاه ویژه نیست</div>');
+      } else if (tab === 'feat') {
+        if (!cache.feat) {
+          const fd = await api('featuredOverview');
+          cache.feat = { picks: fd.picks || [], locks: fd.locks || [], queue: fd.queue || [] };
+        }
+        $('#list').innerHTML = featHtml();
       } else {
         $('#list').innerHTML = d.needs.length ? filterRows(d.needs).map(needRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>' : '<div class="card meta">نیازی نیست</div>';
       }
@@ -461,7 +469,145 @@
     renderBulkbar();
   });
 
+
+  // ── منتخب‌ها (برترین‌های این هفته): قفل، نوبت، گزارش ──
+  const FEAT_MODE = { temp: 'موقت (کانال قفل برمی‌گردد)', replace: 'جایگزینی دائمی' };
+  const chName = (id, nm) => { if (nm) return nm; const c = (cache && cache.channels || []).find((x) => Number(x.id) === Number(id)); return c ? c.name : ('کانال #' + faNum(id)); };
+
+  function featBadge(slot) {
+    const lock = (cache.feat.locks || []).find((l) => Number(l.slot) === Number(slot));
+    if (lock) {
+      const until = lock.lock_type === 'timed' && lock.unlock_at ? ' تا ' + Jalali.format(new Date(lock.unlock_at), true) : '';
+      return `<span class="badge b-active">🔒 قفل ${lock.lock_type === 'timed' ? 'زمان‌دار' : 'دستی'}${until}</span>`;
+    }
+    const q = (cache.feat.queue || []).find((x) => Number(x.slot) === Number(slot) && x.status === 'active');
+    if (q) return '<span class="badge b-pending">⏱ نوبت فعال</span>';
+    return '<span class="badge">آزاد (الگوریتم)</span>';
+  }
+
+  function featHtml() {
+    let html = `<div class="card"><div class="meta">کانال قفل‌شده با الگوریتم عوض نمی‌شود؛ فقط جایگاه‌های آزاد می‌چرخند. نوبت می‌تواند موقت باشد یا با پایانش، قفل را به کانال نوبتی منتقل کند.
+      <button class="btn-g" data-feat="report" style="margin-top:6px">📋 گزارش منتخب‌ها</button>
+      <button class="btn-g" data-feat="reload" style="margin-top:6px">تازه‌سازی</button></div></div>`;
+    for (let i = 1; i <= 5; i++) {
+      const pick = (cache.feat.picks || [])[i - 1];
+      const queues = (cache.feat.queue || []).filter((x) => Number(x.slot) === i && (x.status === 'waiting' || x.status === 'active'));
+      html += `<div class="card">
+        <div class="name">جایگاه ${faNum(i)} — ${pick ? esc(pick.name) : '— خالی —'} ${featBadge(i)}</div>
+        <div class="row">
+          <button class="btn-g" data-feat="lockform" data-slot="${i}">🔒 قفل</button>
+          <button class="btn-g" data-feat="unlock" data-slot="${i}">🔓 آزاد</button>
+          <button class="btn-g" data-feat="queueform" data-slot="${i}">⏱ نوبت</button>
+        </div>
+        ${queues.map((x) => `<div class="meta">نوبت: ${esc(chName(x.channel_id, x.channel_name))} — ${FEAT_MODE[x.mode] || x.mode} — ${Jalali.format(new Date(x.start_at), true)} تا ${Jalali.format(new Date(x.end_at), true)} <button class="btn-d" data-feat="qcancel" data-id="${x.id}">لغو</button></div>`).join('')}
+      </div>`;
+    }
+    html += '<div id="featFormArea"></div>';
+    return html;
+  }
+
+  function featChSelect(id) {
+    return `<select id="${id}">${(cache.channels || []).filter((c) => c.status === 'approved').map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`;
+  }
+
+  function featForm(slot, action) {
+    if (action === 'lock') {
+      $('#featFormArea').innerHTML = `<div class="card" style="border-color:var(--primary)">
+        <div class="name">قفل جایگاه ${faNum(slot)}</div>
+        ${featChSelect('featCh')}
+        <select id="featType"><option value="manual">قفل دستی (تا آزادسازی)</option><option value="timed">قفل زمان‌دار</option></select>
+        <input id="featUntil" readonly placeholder="پایان قفل (تقویم شمسی)" style="display:none" />
+        <div class="row"><button class="btn-g" data-feat="locksave" data-slot="${slot}">ثبت قفل</button>
+        <button class="btn-d" data-feat="fcancel">انصراف</button></div></div>`;
+    } else {
+      $('#featFormArea').innerHTML = `<div class="card" style="border-color:var(--primary)">
+        <div class="name">ثبت نوبت جایگاه ${faNum(slot)}</div>
+        ${featChSelect('featCh')}
+        <input id="featQStart" readonly placeholder="شروع (تقویم شمسی + ساعت)" />
+        <input id="featQEnd" readonly placeholder="پایان (تقویم شمسی + ساعت)" />
+        <select id="featMode"><option value="temp">${FEAT_MODE.temp}</option><option value="replace">${FEAT_MODE.replace}</option></select>
+        <div class="row"><button class="btn-g" data-feat="queuesave" data-slot="${slot}">ثبت نوبت</button>
+        <button class="btn-d" data-feat="fcancel">انصراف</button></div></div>`;
+    }
+  }
+
+  function featReport() {
+    const lines = ['📊 گزارش منتخب‌های ویترین مینی — ' + Jalali.format(new Date(), false), ''];
+    lines.push('کانال‌های برترین این هفته:');
+    (cache.feat.picks || []).forEach((c, i) => {
+      const lock = (cache.feat.locks || []).find((l) => Number(l.slot) === i + 1);
+      const st = lock ? (lock.lock_type === 'timed' ? '🔒 زمان‌دار تا ' + Jalali.format(new Date(lock.unlock_at), true) : '🔒 قفل دستی') : 'آزاد';
+      lines.push(`${faNum(i + 1)}. ${c.name} (${st})`);
+    });
+    const qs = (cache.feat.queue || []).filter((x) => x.status === 'waiting' || x.status === 'active');
+    if (qs.length) {
+      lines.push('', 'نوبت‌های ثبت‌شده:');
+      qs.forEach((x) => lines.push(`• جایگاه ${faNum(x.slot)}: ${chName(x.channel_id, x.channel_name)} — ${FEAT_MODE[x.mode] || x.mode} — ${Jalali.format(new Date(x.start_at), true)} تا ${Jalali.format(new Date(x.end_at), true)}`));
+    } else lines.push('', 'نوبت فعالی ثبت نشده است.');
+    lines.push('', 'قانون: کانال قفل‌شده با الگوریتم عوض نمی‌شود؛ فقط جایگاه‌های آزاد می‌چرخند.');
+    return lines.join('\n');
+  }
+
+  async function featAction(e) {
+    const b = e.target.closest('[data-feat]');
+    if (!b) return;
+    const act = b.dataset.feat, slot = Number(b.dataset.slot), id = Number(b.dataset.id);
+    if (act === 'lockform') { featForm(slot, 'lock'); return; }
+    if (act === 'queueform') { featForm(slot, 'queue'); return; }
+    if (act === 'fcancel') { $('#featFormArea').innerHTML = ''; return; }
+    if (act === 'reload') { cache.feat = null; load(); return; }
+    if (act === 'report') {
+      const text = featReport();
+      if (navigator.share) navigator.share({ title: 'گزارش منتخب‌ها', text }).catch(() => {});
+      else { await navigator.clipboard.writeText(text); toast('گزارش کپی شد'); }
+      return;
+    }
+    b.disabled = true;
+    try {
+      if (act === 'locksave') {
+        const type = $('#featType').value, u = $('#featUntil');
+        if (type === 'timed' && !u.__d) { toast('زمان پایان قفل را انتخاب کنید'); b.disabled = false; return; }
+        await api('lockFeatured', { slot, channel_id: Number($('#featCh').value), unlock_at: type === 'timed' ? u.__d.toISOString() : null });
+        toast('قفل ثبت شد');
+      }
+      if (act === 'unlock') { await api('unlockFeatured', { slot }); toast('جایگاه آزاد شد'); }
+      if (act === 'queuesave') {
+        const st = $('#featQStart'), en = $('#featQEnd');
+        if (!st.__d || !en.__d) { toast('هر دو زمان شروع و پایان را انتخاب کنید'); b.disabled = false; return; }
+        if (en.__d <= st.__d) { toast('پایان باید بعد از شروع باشد'); b.disabled = false; return; }
+        await api('queueFeatured', { slot, channel_id: Number($('#featCh').value), start_at: st.__d.toISOString(), end_at: en.__d.toISOString(), mode: $('#featMode').value });
+        toast('نوبت ثبت شد');
+      }
+      if (act === 'qcancel') { await api('queueCancelFeatured', { id }); toast('نوبت لغو شد'); }
+      const fd = await api('featuredOverview');
+      cache.feat = { picks: fd.picks || [], locks: fd.locks || [], queue: fd.queue || [] };
+      $('#featFormArea').innerHTML = '';
+      load();
+    } catch (err) { errBox(err.message); b.disabled = false; }
+  }
+
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'featType') { const u = $('#featUntil'); if (u) u.style.display = e.target.value === 'timed' ? '' : 'none'; }
+  });
+
+  document.addEventListener('click', (e) => {
+    // تقویم شمسی برای فیلدهای منتخب‌ها
+    const fid = e.target.id;
+    if (fid === 'featUntil' || fid === 'featQStart' || fid === 'featQEnd') {
+      const inp = e.target;
+      Jalali.picker({ anchor: inp, withTime: true, value: inp.__d, onPick: (d) => { inp.__d = d; inp.value = Jalali.format(d, true); } });
+      return;
+    }
+    if (e.target.closest('[data-feat]')) featAction(e);
+  });
+
   document.addEventListener('click', async (e) => {
+    // تقویم شمسی برای زمان پایان تبلیغ جایگاه ویژه (فیلد فقط‌خواندنی)
+    if (e.target.id === 'xAdEnd') {
+      const inp = e.target;
+      Jalali.picker({ anchor: inp, withTime: true, value: inp.__d, onPick: (d) => { inp.__d = d; inp.value = Jalali.format(d, true); } });
+      return;
+    }
     // دکمهٔ ثبت سفارش تبلیغ (فرم دوباره رندر می‌شود، پس تفویضی بسته می‌شود)
     const addBtn = e.target.closest('#adAddBtn');
     if (addBtn) {
@@ -487,13 +633,13 @@
     if (xAddBtn) {
       xAddBtn.disabled = true;
       try {
-        const endRaw = $('#xAdEnd').value;
+        const endD = $('#xAdEnd').__d;
         const d = await api('addExploreAd', {
           slot: Number($('#xAdSlot').value),
           link: $('#xAdLink').value.trim(),
           title: $('#xAdTitle').value.trim() || null,
           target_views: Number($('#xAdTarget').value) || null,
-          end_at: endRaw ? new Date(endRaw).toISOString() : null,
+          end_at: endD ? endD.toISOString() : null,
           banner_url: window.__xAdBannerData || null,
         });
         toast('تبلیغ ثبت شد (در نوبت)');
