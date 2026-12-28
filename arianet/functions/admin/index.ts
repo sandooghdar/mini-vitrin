@@ -551,7 +551,13 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       }
       const patch: Record<string, unknown> = { status };
-      if (status === "active") patch.started_at = new Date().toISOString();
+      // فعال‌سازی: شمارندهٔ بازدید صفر و گزارش دورهٔ قبل پاک می‌شود تا چرخش
+      // خودکار تبلیغ را بلافاصله «پایان‌یافته» نکند (بازدیدِ مانده از سقف قبلی)
+      if (status === "active") {
+        patch.started_at = new Date().toISOString();
+        patch.views = 0;
+        patch.report = null;
+      }
       if (status === "done") {
         patch.report = {
           reason: "manual",
