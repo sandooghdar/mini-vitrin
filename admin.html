@@ -68,7 +68,7 @@
   <div class="row" style="margin-bottom:10px">
     <button class="btn-g" id="refreshBtn">تازه‌سازی</button>
     <button class="btn-g" id="logoutBtn">خروج</button>
-    <span class="meta" style="margin-inline-start:auto">نسخهٔ ۰.۴۸</span>
+    <span class="meta" style="margin-inline-start:auto">نسخهٔ ۰.۴۹</span>
   </div>
   <div id="usageBox" class="card meta" style="margin-bottom:10px" hidden></div>
   <input id="adminSearch" type="search" placeholder="جست‌وجو در این تب (نام، توضیح، لینک…)…" style="margin-bottom:10px">
@@ -84,7 +84,7 @@
 (function () {
   'use strict';
   const CFG = window.MINI_CONFIG;
-  const LS = 'vmini_admin_pw';
+  const LS = 'vmini_admin_token'; // توکن نشست RPC (۷ روزه) — دیگر رمز ادمین ذخیره نمی‌شود
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const fa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -95,15 +95,73 @@
   function errBox(m) { const b = $('#errbox'); b.querySelector('span').textContent = m + ' — برای بستن لمس کن'; b.style.display = 'block'; }
   $('#errbox').onclick = () => { $('#errbox').style.display = 'none'; };
 
+  // ── لایهٔ RPC (نسخهٔ ۰.۴۹): هر اکشن = یک تابع دیتابیس با توکن نشست ──
+  // صفر اینوکیشن تابع؛ فقط ورود (rpcLogin) ۱ اینوکیشن در هر نشست می‌خورد.
+  const tok = () => localStorage.getItem(LS) || '';
+  const RPC = {
+    load:                 () => ({ p_token: tok() }),
+    setSubmissionStatus:  (e) => ({ p_id: e.id, p_status: e.status, p_note: e.note ?? null, p_token: tok() }),
+    bulkSubmissionStatus: (e) => ({ p_ids: e.ids, p_status: e.status, p_token: tok() }),
+    setChannelStatus:     (e) => ({ p_id: e.id, p_status: e.status, p_token: tok() }),
+    setBusinessStatus:    (e) => ({ p_id: e.id, p_status: e.status, p_token: tok() }),
+    setNeedStatus:        (e) => ({ p_id: e.id, p_status: e.status, p_token: tok() }),
+    deleteChannel:        (e) => ({ p_channel_id: e.id, p_token: tok() }),
+    deleteNeed:           (e) => ({ p_need_id: e.id, p_token: tok() }),
+    syncBusinessRows:     () => ({ p_token: tok() }),
+    editRow:              (e) => ({ p_table: e.table, p_id: e.id, p_fields: e.fields, p_token: tok() }),
+    deleteRow:            (e) => ({ p_table: e.table, p_id: e.id, p_token: tok() }),
+    bulkDelete:           (e) => ({ p_table: e.table, p_ids: e.ids, p_token: tok() }),
+    addAd:                (e) => ({ p_title: e.title, p_contact: e.contact || null, p_text: e.text || null, p_price: e.price || null, p_days: e.days || null, p_token: tok() }),
+    setAdStatus:          (e) => ({ p_id: e.id, p_status: e.status, p_token: tok() }),
+    addExploreAd:         (e) => ({ p_slot: Number(e.slot), p_title: e.title || null, p_link: e.link, p_avatar_url: e.avatar_url || null, p_banner_url: e.banner_url || null, p_target_views: e.target_views || null, p_end_at: e.end_at || null, p_token: tok() }),
+    setExploreAdStatus:   (e) => ({ p_id: e.id, p_status: e.status, p_token: tok() }),
+    featuredOverview:     () => ({ p_token: tok() }),
+    lockFeatured:         (e) => ({ p_slot: e.slot, p_channel_id: e.channel_id, p_unlock_at: e.unlock_at || null, p_token: tok() }),
+    unlockFeatured:       (e) => ({ p_slot: e.slot, p_token: tok() }),
+    queueFeatured:        (e) => ({ p_slot: e.slot, p_channel_id: e.channel_id, p_start_at: e.start_at, p_end_at: e.end_at, p_mode: e.mode || 'temp', p_token: tok() }),
+    queueCancelFeatured:  (e) => ({ p_id: e.id, p_token: tok() }),
+  };
+  const RPC_NAME = {
+    load: 'admin_load_panel', setSubmissionStatus: 'admin_set_submission_status',
+    bulkSubmissionStatus: 'admin_bulk_review', setChannelStatus: 'admin_set_channel_status',
+    setBusinessStatus: 'admin_set_business_status', setNeedStatus: 'admin_set_need_status',
+    deleteChannel: 'admin_delete_channel', deleteNeed: 'admin_delete_need',
+    syncBusinessRows: 'admin_sync_business_rows', editRow: 'admin_edit_row',
+    deleteRow: 'admin_delete_row', bulkDelete: 'admin_bulk_delete',
+    addAd: 'admin_add_ad', setAdStatus: 'admin_set_ad_status',
+    addExploreAd: 'admin_add_explore_ad', setExploreAdStatus: 'admin_set_explore_ad_status',
+    featuredOverview: 'admin_featured_overview', lockFeatured: 'admin_lock_featured',
+    unlockFeatured: 'admin_unlock_featured', queueFeatured: 'admin_queue_featured',
+    queueCancelFeatured: 'admin_queue_cancel',
+  };
+
   async function api(action, extra) {
-    const res = await fetch(CFG.AUTH_FUNCTION_URL.replace('/auth-otp', '/admin'), {
+    // ورود پنل: تنها فراخوانی تابع لبه (۱ اینوکیشن در هر نشست)؛ توکن ۷ روزه می‌سازد
+    if (action === 'rpcLogin') {
+      const res = await fetch(CFG.AUTH_FUNCTION_URL.replace('/auth-otp', '/admin'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CFG.ANON_KEY, 'x-admin-password': (extra && extra.password) || '' },
+        body: JSON.stringify({ action: 'rpcLogin' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.token) throw new Error(d.error || 'رمز ادمین درست نیست');
+      localStorage.setItem(LS, d.token);
+      return d;
+    }
+    const name = RPC_NAME[action];
+    if (!name) throw new Error('اکشن ناشناخته: ' + action);
+    const res = await fetch(CFG.API_URL + '/rpc/' + name, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CFG.ANON_KEY, 'x-admin-password': localStorage.getItem(LS) || '' },
-      body: JSON.stringify(Object.assign({ action }, extra || {})),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + CFG.ANON_KEY, apikey: CFG.ANON_KEY },
+      body: JSON.stringify(RPC[action]((extra || {}))),
     });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { if (res.status === 401) { showLogin(); throw new Error('رمز ادمین درست نیست'); } throw new Error(d.error || d.message || ('خطا ' + res.status)); }
-    if (d && d.usage) setUsage(d.usage, d.usageErr); else if (d && !d.error) bumpLocalUsage();
+    if (!res.ok) {
+      const msg = (Array.isArray(d) ? '' : (d.message || d.error)) || ('خطا ' + res.status);
+      if (/نشست ادمین|admin_is_admin|توکن|JWT|permission/i.test(msg)) { localStorage.removeItem(LS); showLogin(); throw new Error('نشست منقضی شده — دوباره وارد شوید'); }
+      throw new Error(msg);
+    }
+    bumpLocalUsage();
     return d;
   }
 
@@ -376,12 +434,10 @@
     const month = today.slice(0, 7);
     const todayN = (u.find((x) => x.day === today) || {}).n || 0;
     const monthN = u.filter((x) => String(x.day).slice(0, 7) === month).reduce((a, x) => a + (Number(x.n) || 0), 0);
-    const QUOTA = 500;
-    const pct = Math.min(100, Math.round((monthN / QUOTA) * 100));
-    const warn = monthN >= 450 ? '#C0392B' : monthN >= 350 ? '#B7791F' : '';
+    // نسخهٔ ۰.۴۹: عملیات پنل RPC است و اینوکیشن نمی‌خورد؛ این شمارش محلیِ اکشن‌هاست
     box.hidden = false;
-    box.style.borderColor = warn ? '#F0C64B' : '';
-    box.innerHTML = `مصرف تابع admin — امروز: <b>${faNum(todayN)}</b> فراخوانی · این ماه: <b style="${warn ? 'color:' + warn : ''}">${faNum(monthN)}</b> از ${faNum(QUOTA)} (${faNum(pct)}٪)`;
+    box.style.borderColor = '';
+    box.innerHTML = `اکشن‌های پنل (شمارش محلی؛ اینوکیشن نمی‌خورد) — امروز: <b>${faNum(todayN)}</b> · این ماه: <b>${faNum(monthN)}</b>`;
   }
   let inflight = null;
   let fresh = false;
@@ -756,8 +812,11 @@
   }));
 
   $('#loginBtn').onclick = async () => {
-    localStorage.setItem(LS, $('#pw').value.trim());
-    try { cache = null; await load(true); showPanel(); } catch (e) { errBox(e.message); }
+    try {
+      await api('rpcLogin', { password: $('#pw').value.trim() });
+      cache = null;
+      showPanel();
+    } catch (e) { errBox(e.message); }
   };
   $('#refreshBtn').onclick = () => load(true);
   $('#adminSearch').addEventListener('input', () => { if (cache) load(false); }); // از کش، صفر فراخوانی

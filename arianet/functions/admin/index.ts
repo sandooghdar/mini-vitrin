@@ -14,6 +14,7 @@ const CORS = {
 };
 
 const ACTIONS = [
+  "rpcLogin",             // ورود پنل وب: توکن نشست ۷ روزه (بعدش همهٔ عملیات RPC = صفر اینوکیشن)
   "load",                 // همهٔ فهرست‌ها در یک فراخوانی
   "setSubmissionStatus",  // تأیید/رد/بستن ثبت کانال/گروه/کسب‌وکار
   "bulkSubmissionStatus", // تأیید/رد/بستن گروهی چند ثبت با یک فراخوانی (صرفه‌جویی اینوکیشن)
@@ -216,6 +217,28 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // ── ورود پنل وب: توکن نشست ۷ روزه برای کاربر سینتتیک پنل (eitaa_user_id = -1) ──
+    // کاربر سینتتیک در admin_users ثبت می‌شود تا همهٔ توابع RPC ادمین (admin_is_admin)
+    // توکنش را بپذیرند. بعد از این، پنل فقط RPC صدا می‌زند: صفر اینوکیشن.
+    if (action === "rpcLogin") {
+      const pw = req.headers.get("x-admin-password") || "";
+      if (!ADMIN_PASSWORD || pw !== ADMIN_PASSWORD) {
+        return json({ ok: false, error: "رمز ادمین درست نیست" }, 401);
+      }
+      await restUpsert("app_users", { eitaa_user_id: -1, display_name: "پنل وب ادمین" });
+      await restUpsert("admin_users", { eitaa_user_id: -1 });
+      const users = await restSelect("app_users", "select=id&eitaa_user_id=eq.-1&limit=1");
+      const userId = (users[0] as { id?: number })?.id;
+      if (!userId) return json({ ok: false, error: "ساخت کاربر پنل ناموفق بود" }, 500);
+      const token = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "");
+      await restInsert("sessions", {
+        token,
+        user_id: userId,
+        expires_at: new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
+      });
+      return json({ ok: true, token });
+    }
+
     // ── همهٔ فهرست‌ها در یک فراخوانی (کم‌مصرف) ──
     if (action === "load") {
       // یک RPC به‌جای ۵ فراخوانی REST جدا (کاهش مصرف سهمیه)؛ اگر RPC هنوز
