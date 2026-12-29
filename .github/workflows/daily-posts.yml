@@ -1,0 +1,87 @@
+name: پست‌های روزانهٔ مینی ویترین در @vitrinam
+
+on:
+  schedule:
+    # ایران از ۱۴۰۱ ساعت تابستانی ندارد (همیشه UTC+3:30)
+    - cron: '30 4 * * *'    # ۰۸:۰۰ تهران — پیشنهاد امروز
+    - cron: '0  7 * * *'    # ۱۰:۳۰ تهران — نیازهای باز امروز
+    - cron: '30 9 * * *'    # ۱۳:۰۰ تهران — کسب‌وکار نیم‌روز
+    - cron: '30 12 * * *'   # ۱۶:۰۰ تهران — تازه‌ها و آمار
+    - cron: '0  15 * * *'   # ۱۸:۳۰ تهران — برترین‌های این هفته
+    - cron: '0  17 * * *'   # ۲۰:۳۰ تهران — دعوت به ثبت
+  workflow_dispatch:
+    inputs:
+      post_type:
+        description: 'نوع پست (خالی = هر شش پست پشت‌سرهم برای آزمایش)'
+        required: false
+        default: ''
+        type: choice
+        options:
+          - ''
+          - morning
+          - needs
+          - noon
+          - stats
+          - weekly
+          - night
+      dry_run:
+        description: 'آزمایشی (ارسال نشود، فقط متن چاپ شود)؟'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: نصب کتابخانه‌ها
+        run: pip install eitaa requests
+
+      - name: تعیین نوع پست از زمان‌بندی
+        id: type
+        run: |
+          if [ -n "${{ github.event.inputs.post_type }}" ]; then
+            echo "type=${{ github.event.inputs.post_type }}" >> "$GITHUB_OUTPUT"
+          else
+            case "${{ github.event.schedule }}" in
+              '30 4 * * *')  echo "type=morning" >> "$GITHUB_OUTPUT" ;;
+              '0  7 * * *')  echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
+              '0 7 * * *')   echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
+              '30 9 * * *')  echo "type=noon"    >> "$GITHUB_OUTPUT" ;;
+              '30 12 * * *') echo "type=stats"   >> "$GITHUB_OUTPUT" ;;
+              '0  15 * * *') echo "type=weekly"  >> "$GITHUB_OUTPUT" ;;
+              '0 15 * * *')  echo "type=weekly"  >> "$GITHUB_OUTPUT" ;;
+              '0  17 * * *') echo "type=night"   >> "$GITHUB_OUTPUT" ;;
+              '0 17 * * *')  echo "type=night"   >> "$GITHUB_OUTPUT" ;;
+              *) echo "type=morning" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+      - name: اجرای پست
+        env:
+          POST_TYPE: ${{ steps.type.outputs.type }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          EITAA_TOKEN: ${{ secrets.EITAA_TOKEN }}
+          EITAA_CHAT_ID: '11330937'
+          ARIANET_URL: 'https://yxmtq3caijh0fao8kfiu.baas.arianet.app'
+          ARIANET_ANON_KEY: 'eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZjg3ZmFhNjcxOTUyNGFiMSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMyMjY0MTgsImlhdCI6MTc5Nzg2NjQxOCwiaXNzIjoiaHR0cHM6Ly95eG10cTNjYWlqaDBmYW84a2ZpdS5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJ5eG10cTNjYWlqaDBmYW84a2ZpdSIsInJvbGUiOiJhbm9uIn0.6wkxMvIONQbHGA0q8PoZzbG5wYr-_hCfDoiCs3NzClNuA8fUFXESAK97sXP2Y_rLby_Q8ltFVn5qJw0xXfE4fQ'
+          PYTHONUNBUFFERED: '1'
+        run: |
+          # dispatch با نوع خالی → هر شش پست پشت‌سرهم (برای آزمایش کامل؛ بهتر با dry_run=true)
+          if [ -z "$POST_TYPE" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            for t in morning needs noon stats weekly night; do
+              echo "===== $t ====="
+              POST_TYPE="$t" python scripts/daily_post.py || true
+            done
+          else
+            python scripts/daily_post.py
+          fi
