@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>پنل مدیر — ویترین مینی</title>
+<title>پنل مدیر — مینی ویترین</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
 <style>
   :root { --ink:#1F2937; --muted:#6B7280; --line:#E5E7EB; --card:#fff; --bg:#F4F6F7; --primary:#0F766E; --danger:#DC2626; }
@@ -47,7 +47,7 @@
 </style>
 </head>
 <body>
-<h1>پنل مدیر — ویترین مینی</h1>
+<h1>پنل مدیر — مینی ویترین</h1>
 <div class="sub">بررسی ثبت‌ها، کانال‌ها و نیازها — هر فراخوانی یک سهم از تابع admin</div>
 
 <div id="login" class="card">
@@ -360,6 +360,37 @@
     </div>`;
   }
 
+  // ── تبلیغ در کد تأیید مالکیت: فرم و ردیف‌ها (جایگاه تکی) ──
+  const VAD_STATUS = { active: 'فعال', done: 'پایان‌یافته' };
+
+  function vAdFormHtml() {
+    return `<div class="card">
+      <div class="name">تبلیغ در کد تأیید مالکیت</div>
+      <div class="meta">این متن به‌صورت خودکار به انتهای «کد تأیید شما» اضافه می‌شود؛ مثال خروجی: کد تأیید شما: MVT-12345 | دنیای ارزونی @Arzoonee. متن کوتاه (تا ۸۰ نویسه) و لینک یا آیدی ایتا. ثبت تبلیغ تازه، تبلیغ فعال قبلی را پایان می‌دهد.</div>
+      <div class="ad-grid">
+        <input id="vAdText" placeholder="متن تبلیغ (مثل: دنیای ارزونی)" />
+        <input id="vAdLink" placeholder="لینک یا آیدی ایتا (مثل @Arzoonee — اختیاری)" />
+      </div>
+      <button class="btn-g" id="vAdAddBtn" style="margin-top:8px">ثبت تبلیغ (فعال می‌شود)</button>
+    </div>`;
+  }
+
+  function vAdRow(r) {
+    const active = r.status === 'active';
+    return `<div class="card">
+      <div class="name">${esc(r.text)} <span class="badge b-${active ? 'active' : 'done'}">${VAD_STATUS[r.status] || esc(r.status)}</span></div>
+      ${r.link ? `<div class="meta">لینک/آیدی: <a href="${/^https?:\/\//.test(r.link) ? esc(r.link) : 'https://eitaa.com/' + esc(r.link.replace('@', ''))}" target="_blank" rel="noopener">${esc(r.link)}</a></div>` : ''}
+      ${active ? `<div class="meta">پیش‌نمایش: کد تأیید شما: MVT-12345 | ${esc(r.text)}${r.link ? ' ' + esc(r.link) : ''}</div>` : ''}
+      <div class="meta">ثبت: ${Jalali.format(new Date(r.created_at), true)}${r.ended_at ? ' — پایان: ' + Jalali.format(new Date(r.ended_at), true) : ''}</div>
+      <div class="row">
+        ${!active ? `<button class="btn-g" data-act="vActivate" data-id="${r.id}">فعال‌سازی</button>` : ''}
+        ${active ? `<button class="btn-g" data-act="vDone" data-id="${r.id}">پایان تبلیغ</button>` : ''}
+        <button class="btn-g" data-act="vEdit" data-id="${r.id}">ویرایش</button>
+        <button class="btn-d" data-act="del" data-table="verify_ads" data-id="${r.id}">حذف</button>
+      </div>
+    </div>`;
+  }
+
   let cache = null; // کش فهرست‌ها: هر «تازه‌سازی» فقط یک فراخوانی، جابه‌جایی تب رایگان
   // ── به‌روزرسانی محلی کش بعد از هر اکشن (صرفه‌جویی اینوکیشن) ──
   // قبلاً بعد از هر عملیات load(true) می‌خورد = ۲ اینوکیشن برای هر کار.
@@ -399,11 +430,11 @@
     // ندارد، به فراخوانی‌های قدیمی برمی‌گردد (تا استقرار نسخهٔ تازه پنل نمی‌شکند)
     try {
       const d = await api('load');
-      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [], businesses: d.businesses || [], ads: d.ads || [], explore_ads: d.explore_ads || [], usage: d.usage || [], usageErr: d.usageErr };
+      return { submissions: d.submissions || [], channels: d.channels || [], needs: d.needs || [], businesses: d.businesses || [], ads: d.ads || [], explore_ads: d.explore_ads || [], verify_ads: d.verify_ads || [], usage: d.usage || [], usageErr: d.usageErr };
     } catch (e) {
       if (!/ناشناخته|bad_action/.test(e.message || '')) throw e;
       const [s, c, n] = await Promise.all([api('listSubmissions'), api('listChannels'), api('listNeeds')]);
-      return { submissions: s.rows || [], channels: c.rows || [], needs: n.rows || [], businesses: [], ads: [], explore_ads: [], usage: [] };
+      return { submissions: s.rows || [], channels: c.rows || [], needs: n.rows || [], businesses: [], ads: [], explore_ads: [], verify_ads: [], usage: [] };
     }
   }
   // جست‌وجوی پنل: سمت مرورگر، صفر فراخوانی تابع (ایدهٔ دستیار، تأیید کاربر)
@@ -485,7 +516,10 @@
           + (d.businesses.length ? filterRows(d.businesses).map(bizRow).join('') || '<div class="card meta">نتیجه‌ای در جست‌وجو نیست</div>' : '<div class="card meta">کسب‌وکاری نیست</div>');
       } else if (tab === 'ads') {
         // سفارش‌های تبلیغ متن بیو (جدول ads) موقتاً از پنل پنهان شد؛ داده‌ها محفوظ‌اند
-        $('#list').innerHTML = xAdFormHtml() + '<div class="name" style="margin:10px 2px">تبلیغ‌های جایگاه ویژهٔ اکسپلور</div>'
+        $('#list').innerHTML = vAdFormHtml() + '<div class="name" style="margin:10px 2px">تبلیغ در کد تأیید مالکیت</div>'
+          + ((d.verify_ads && d.verify_ads.length) ? filterRows(d.verify_ads).map(vAdRow).join('') : '<div class="card meta">هنوز تبلیغی برای کد تأیید ثبت نشده</div>')
+          + '<div class="name" style="margin:14px 2px 10px">تبلیغ‌های جایگاه ویژهٔ اکسپلور</div>'
+          + xAdFormHtml()
           + ((d.explore_ads && d.explore_ads.length) ? filterRows(d.explore_ads).map(xAdRow).join('') : '<div class="card meta">تبلیغی در جایگاه ویژه نیست</div>');
       } else if (tab === 'feat') {
         if (!cache.feat) {
@@ -588,7 +622,7 @@
   }
 
   function featReport() {
-    const lines = ['📊 گزارش منتخب‌های ویترین مینی — ' + Jalali.format(new Date(), false), ''];
+    const lines = ['📊 گزارش منتخب‌های مینی ویترین — ' + Jalali.format(new Date(), false), ''];
     lines.push('کانال‌های برترین این هفته:');
     (cache.feat.picks || []).forEach((c, i) => {
       const lock = (cache.feat.locks || []).find((l) => Number(l.slot) === i + 1);
@@ -706,6 +740,22 @@
       } catch (err) { errBox(err.message); xAddBtn.disabled = false; }
       return;
     }
+    // ── ثبت تبلیغ در کد تأیید مالکیت ──
+    const vAddBtn = e.target.closest('#vAdAddBtn');
+    if (vAddBtn) {
+      vAddBtn.disabled = true;
+      try {
+        const d = await api('addVerifyAd', {
+          text: $('#vAdText').value.trim(),
+          link: $('#vAdLink').value.trim() || null,
+        });
+        toast('تبلیغ ثبت شد و فعال شد');
+        cache.verify_ads = cache.verify_ads || [];
+        if (d && d.row) cache.verify_ads.unshift(d.row);
+        load(false);
+      } catch (err) { errBox(err.message); vAddBtn.disabled = false; }
+      return;
+    }
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     const act = b.dataset.act, id = Number(b.dataset.id);
@@ -771,7 +821,7 @@
       if (act === 'del') {
         if (!confirm('این ردیف برای همیشه حذف شود؟')) { b.disabled = false; return; }
         await api('deleteRow', { table: b.dataset.table, id });
-        applyDel({ channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads', explore_ads:'explore_ads' }[b.dataset.table], id);
+        applyDel({ channels:'channels', needs:'needs', businesses:'businesses', channel_submissions:'submissions', ads:'ads', explore_ads:'explore_ads', verify_ads:'verify_ads' }[b.dataset.table], id);
       }
       if (act === 'adActivate' || act === 'adDone') {
         const st = act === 'adActivate' ? 'active' : 'done';
@@ -811,6 +861,29 @@
         const fields = { title: tt.trim(), link: ll.trim(), target_views: tv ? Number(tv) : null, end_at: ee ? new Date(ee).toISOString() : null };
         const d = await api('editRow', { table: 'explore_ads', id, fields });
         applyEdit('explore_ads', id, (d && d.row) || { id, ...fields });
+      }
+      // ── تبلیغ در کد تأیید مالکیت ──
+      if (act === 'vActivate' || act === 'vDone') {
+        const st = act === 'vActivate' ? 'active' : 'done';
+        if (act === 'vActivate') {
+          const occ = ((cache || {}).verify_ads || []).find((x) => Number(x.id) !== id && x.status === 'active');
+          const msg = occ
+            ? `«${occ.text}» در حال حاضر فعال است و با فعال‌سازی این تبلیغ، پایان می‌یابد.\nادامه؟`
+            : 'این تبلیغ در کد تأیید فعال شود؟';
+          if (!confirm(msg)) { b.disabled = false; return; }
+        }
+        const d = await api('setVerifyAdStatus', { id, status: st });
+        applyEdit('verify_ads', id, (d && d.row) || { id, status: st });
+      }
+      if (act === 'vEdit') {
+        const r = ((cache || {}).verify_ads || []).find((x) => Number(x.id) === id);
+        if (!r) throw new Error('ردیف پیدا نشد؛ تازه‌سازی کنید');
+        const tt = prompt('متن تازه:', r.text || '');
+        if (tt === null) { b.disabled = false; return; }
+        const ll = prompt('لینک/آیدی تازه (خالی = بدون لینک):', r.link || '');
+        if (ll === null) { b.disabled = false; return; }
+        const d = await api('editRow', { table: 'verify_ads', id, fields: { text: tt.trim(), link: ll.trim() || null } });
+        applyEdit('verify_ads', id, (d && d.row) || { id, text: tt.trim(), link: ll.trim() || null });
       }
       toast('انجام شد');
       load(false); // رندر از کش: صفر فراخوانی اضافه (هر عملیات فقط ۱ اینوکیشن)

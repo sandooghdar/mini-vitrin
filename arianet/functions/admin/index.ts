@@ -254,20 +254,22 @@ Deno.serve(async (req) => {
           businesses: d.businesses || [],
           ads: d.ads || [],
           explore_ads: d.explore_ads || [],
+          verify_ads: d.verify_ads || [],
           usage,
           usageErr,
         });
       } catch {
         const q = "select=*&order=id.desc&limit=100";
-        const [submissions, channels, needs, businesses, ads, exploreAds] = await Promise.all([
+        const [submissions, channels, needs, businesses, ads, exploreAds, verifyAds] = await Promise.all([
           restSelect("channel_submissions", q),
           restSelect("channels", q),
           restSelect("needs", q),
           restSelect("businesses", q),
           restSelect("ads", "select=*&order=id.desc&limit=50"),
           restSelect("explore_ads", "select=*&order=id.desc&limit=60"),
+          restSelect("verify_ads", "select=*&order=id.desc&limit=20"),
         ]);
-        return json({ submissions, channels, needs, businesses, ads, explore_ads: exploreAds });
+        return json({ submissions, channels, needs, businesses, ads, explore_ads: exploreAds, verify_ads: verifyAds });
       }
     }
 
@@ -442,6 +444,7 @@ Deno.serve(async (req) => {
         channel_submissions: ["name", "description"],
         ads: ["title", "contact", "text"],
         explore_ads: ["title", "link", "banner_url", "avatar_url", "target_views", "end_at", "slot"],
+        verify_ads: ["text", "link"],
       };
       if (!cols[table] || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       const patch: Record<string, unknown> = {};
@@ -454,7 +457,7 @@ Deno.serve(async (req) => {
     // ── حذف یک ردیف — جدول‌های مجاز بسته‌اند ──
     if (action === "deleteRow") {
       const { table, id } = body as { table: string; id: number };
-      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads", "explore_ads"];
+      const allowed = ["channels", "needs", "businesses", "channel_submissions", "ads", "explore_ads", "verify_ads"];
       if (!allowed.includes(table) || !id) return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
       await restDelete(table, `id=eq.${id}`);
       return json({ ok: true, id });
@@ -586,6 +589,42 @@ Deno.serve(async (req) => {
         };
       }
       const rows = await restPatchReturning("explore_ads", `id=eq.${id}`, patch);
+      return json({ ok: true, row: rows[0] || { id, status } });
+    }
+
+    // ── تبلیغ در کد تأیید مالکیت: ثبت تازه (قبلیِ فعال پایان می‌یابد) ──
+    if (action === "addVerifyAd") {
+      const { text, link } = body as Record<string, unknown>;
+      const t = String(text || "").trim();
+      if (t.length < 2 || t.length > 80) return json({ ok: false, error: "متن تبلیغ باید بین ۲ تا ۸۰ نویسه باشد" }, 400);
+      let l = String(link || "").trim();
+      if (l && !/^(https?:\/\/|@[A-Za-z0-9_]+$|[A-Za-z0-9_]+$)/.test(l)) {
+        return json({ ok: false, error: "لینک باید آدرس https یا آیدی ایتا باشد (مثل @Arzoonee)" }, 400);
+      }
+      if (l && /^[A-Za-z0-9_]+$/.test(l)) l = "@" + l;
+      await restPatchReturning("verify_ads", "status=eq.active", {
+        status: "done", ended_at: new Date().toISOString(),
+      });
+      const row = await restInsertReturning("verify_ads", {
+        text: t, link: l || null, status: "active",
+      });
+      return json({ ok: true, row });
+    }
+
+    // ── تبلیغ در کد تأیید مالکیت: فعال/پایان ──
+    if (action === "setVerifyAdStatus") {
+      const { id, status } = body as { id: number; status: string };
+      if (!id || !["active", "done"].includes(status)) {
+        return json({ ok: false, error: "پارامتر نامعتبر" }, 400);
+      }
+      if (status === "active") {
+        await restPatchReturning("verify_ads", "status=eq.active&id=neq." + id, {
+          status: "done", ended_at: new Date().toISOString(),
+        });
+      }
+      const rows = await restPatchReturning("verify_ads", `id=eq.${id}`, {
+        status, ended_at: status === "done" ? new Date().toISOString() : null,
+      });
       return json({ ok: true, row: rows[0] || { id, status } });
     }
 

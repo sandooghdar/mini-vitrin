@@ -1,4 +1,4 @@
-// ویترین مینی — منطق مشترک (نسخهٔ ۰.۲ — متصل به بک‌اند اختصاصی آریانت)
+// مینی ویترین — منطق مشترک (نسخهٔ ۰.۲ — متصل به بک‌اند اختصاصی آریانت)
 // اصول: سبک، فارسی، راست‌چین، موبایل‌محور؛ خواندن‌های عمومی فقط REST مستقیم
 // (رایگان) و هیچ فراخوانی خودکارِ تکراری — مصرف سهمیهٔ Function صفر است.
 (function () {
@@ -294,9 +294,9 @@
   // دکمهٔ اشتراک‌گذاری: لینک عمومی کارت را می‌فرستد (یا کپی می‌کند)
   async function shareCard(hashPath, name) {
     const url = location.origin + location.pathname + '#' + hashPath;
-    const text = `${name} در ویترین مینی`;
+    const text = `${name} در مینی ویترین`;
     if (navigator.share) {
-      try { await navigator.share({ title: 'ویترین مینی', text, url }); return; }
+      try { await navigator.share({ title: 'مینی ویترین', text, url }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
     // برنامک (WebView) شیت اشتراک بومی ندارد؛ شیت داخل صفحه با گزینه‌ها
@@ -692,9 +692,69 @@
     ).join('');
   }
 
+  // ── جستجوی سراسری: همهٔ بخش‌ها (کانال، گروه، محصول، کسب‌وکار، نیاز) ──
+  // سمت کلاینت روی داده‌های بارگذاری‌شده (صفر فراخوانی)؛ تطبیق نام/عنوان،
+  // توضیح/متن، لینک و آیدی (@id) و شهر/راه ارتباطی؛ رتبه: تطبیق نام بالاتر
+  // از تطبیق متن، و در هر رتبه تازه‌ترین؛ نمایش گروه‌بندی‌شده با شمار.
+  function normQ(s) { return (s || '').toLowerCase().trim(); }
+  function globalSearch(qRaw) {
+    const q = normQ(qRaw).replace(/^@+/, '');
+    if (!q) return null;
+    const hit = (s) => s != null && normQ(s).includes(q);
+    const linkHit = (link) => {
+      const l = normQ(link);
+      if (!l) return false;
+      return l.includes(q) || l.split('/').pop().replace(/^@+/, '').includes(q);
+    };
+    // مرتب‌سازی: تطبیق نام/عنوان (رتبه ۰) بالاتر از بقیه (رتبه ۱)، بعد تازه‌ترین
+    const byRank = (nameHit) => (a, b) => {
+      const ra = nameHit(a) ? 0 : 1, rb = nameHit(b) ? 0 : 1;
+      if (ra !== rb) return ra - rb;
+      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    };
+    const chans = state.channels || [];
+    const chanNameHit = (c) => hit(c.name);
+    const groups = [];
+    const addGroup = (label, items, render) => {
+      if (items.length) groups.push({ label, items, render, n: items.length });
+    };
+    addGroup('کانال‌ها', chans.filter((c) => c.kind !== 'group' && c.kind !== 'product'
+      && (chanNameHit(c) || hit(c.description) || linkHit(c.link))).sort(byRank(chanNameHit)), channelCard);
+    addGroup('گروه‌ها', chans.filter((c) => c.kind === 'group'
+      && (chanNameHit(c) || hit(c.description) || linkHit(c.link))).sort(byRank(chanNameHit)), channelCard);
+    addGroup('محصولات', chans.filter((c) => c.kind === 'product'
+      && (chanNameHit(c) || hit(c.description) || linkHit(c.link))).sort(byRank(chanNameHit)), channelCard);
+    const bizNameHit = (b) => hit(b.name);
+    addGroup('کسب‌وکارها', (state.businesses || []).filter((b) =>
+      bizNameHit(b) || hit(b.text) || linkHit(b.link) || hit(b.city) || hit(b.contact)
+    ).sort(byRank(bizNameHit)), bizCard);
+    const needNameHit = (n) => hit(n.title);
+    addGroup('نیازها', (state.needs || []).filter((n) =>
+      needNameHit(n) || hit(n.description) || hit(n.location)
+    ).sort(byRank(needNameHit)), needCard);
+    return groups;
+  }
+
+  function renderSearchResults(box) {
+    const groups = globalSearch(state.q) || [];
+    const total = groups.reduce((s, g) => s + g.n, 0);
+    if (!total) {
+      box.innerHTML = `<div class="empty">نتیجه‌ای برای «${esc(state.q)}» پیدا نشد</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="search-sum">${faDigits(total)} نتیجه برای «${esc(state.q)}»</div>`
+      + groups.map((g) => `
+        <div class="search-sec">
+          <div class="search-sec__head">${g.label} <b>${faDigits(g.n)}</b></div>
+          ${g.items.map(g.render).join('')}
+        </div>`).join('');
+  }
+
   function renderCats() {
     const box = $('#catList');
     if (!state.channels) { box.innerHTML = '<div class="loading">در حال بارگذاری…</div>'; return; }
+    // جستجوی سراسری: وقتی چیزی در جست‌وجو هست، همهٔ بخش‌ها گروه‌بندی‌شده رندر می‌شوند
+    if (state.q && state.q.trim()) { renderSearchResults(box); return; }
     const t = state.ctype || 'channel';
     // کسب‌وکارها با کارت خودشان (تصویر + دسته راست + محل چپ)
     if (t === 'business') {
@@ -1131,7 +1191,7 @@
             </div>
             <div class="passport__name-row" style="margin-top:4px">
               <span class="passport__cat">${catLabel}</span>
-              ${c.eitaa_verified ? `<span class="badge badge--vitrine" title="تأییدشده توسط ویترین مینی">${icon('check')} تایید ویترینم</span>` : ''}
+              ${c.eitaa_verified ? `<span class="badge badge--vitrine" title="تأییدشده توسط مینی ویترین">${icon('check')} تایید ویترینم</span>` : ''}
             </div>
           </div>
         </div>
@@ -1145,7 +1205,7 @@
             <div class="stat"><b>${league.text}</b><span>لیگ</span></div>
             <div class="stat"><b class="pulse-badge ${pulse.cls}">${pulse.text}</b><span>وضعیت فعالیت</span></div>
             ${c.last_post_at ? `<div class="stat stat--wide"><b>${lastActivityLabel(c.last_post_at).replace('آخرین فعالیت: ', '')}</b><span>آخرین پست</span></div>` : ''}
-            ${c.created_at ? `<div class="stat stat--wide"><b>${faDate(c.created_at)}</b><span>عضویت در ویترین مینی</span></div>` : ''}
+            ${c.created_at ? `<div class="stat stat--wide"><b>${faDate(c.created_at)}</b><span>عضویت در مینی ویترین</span></div>` : ''}
           </div>
           <div class="passport__actions">
             <span class="btn-vote ${voted ? 'voted' : ''}" data-id="${c.id}" data-count="${votes}" title="رأی با قلب">${icon('heart')} ${faDigits(votes)}</span>
@@ -1889,6 +1949,7 @@
     }
     const rows = admFiltered(adm.tab);
     if (adm.tab === 'featured') { renderAdmFeatured(); return; }
+    if (adm.tab === 'vad') { renderAdmVad(); return; }
     if (adm.tab === 'edits') {
       box.innerHTML = (adm.data.edits || []).length
         ? adm.data.edits.map((r) => admRow('edits', r)).join('')
@@ -1912,6 +1973,104 @@
     admFeat.picks = pk.status === 'fulfilled' ? (pk.value || []) : [];
     admFeat.overview = ov.status === 'fulfilled' && ov.value ? ov.value : { locks: [], queue: [] };
     admFeat.ready = true;
+  }
+
+  // ── تبلیغ در کد تأیید مالکیت (پنل ادمین برنامک، RPC با توکن) ──
+  const admVad = { ready: false, rows: [] };
+  async function loadAdmVad(force) {
+    if (admVad.ready && !force) return;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    try { admVad.rows = (await restPost('rpc/admin_verify_ad_list', { p_token: s.token })) || []; }
+    catch { admVad.rows = []; }
+    admVad.ready = true;
+  }
+  function renderAdmVad() {
+    const box = $('#admList');
+    if (!box) return;
+    if (!admVad.ready) {
+      box.innerHTML = '<div class="loading">در حال بارگذاری…</div>';
+      loadAdmVad().then(renderAdmVad);
+      return;
+    }
+    let html = `<div class="mysub-item">
+      <div class="mysub-row"><b>تبلیغ تازه در کد تأیید مالکیت</b></div>
+      <div class="verify-text" style="margin:6px 0">این متن به انتهای «کد تأیید شما» اضافه می‌شود؛ مثال: کد تأیید شما: MVT-12345 | دنیای ارزونی @Arzoonee. ثبت تبلیغ تازه، تبلیغ فعال قبلی را پایان می‌دهد.</div>
+      <input id="vadText" class="vad-input" placeholder="متن تبلیغ (تا ۸۰ نویسه، مثل: دنیای ارزونی)" maxlength="80" />
+      <input id="vadLink" class="vad-input" placeholder="لینک یا آیدی ایتا (مثل @Arzoonee — اختیاری)" maxlength="120" dir="ltr" />
+      <div class="admin-act-row">
+        <button class="admin-act ok" data-vadact="save" type="button">ثبت و فعال‌سازی</button>
+      </div>
+    </div>`;
+    html += admVad.rows.length
+      ? admVad.rows.map((r) => {
+          const active = r.status === 'active';
+          return `<div class="mysub-item">
+            <div class="mysub-row">
+              <b>${esc(r.text)}</b>
+              ${active ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">فعال</span>' : '<span class="chip" style="background:#F3F4F6;color:#6B7280">پایان‌یافته</span>'}
+            </div>
+            ${r.link ? `<div class="verify-text" dir="auto">لینک/آیدی: ${esc(r.link)}</div>` : ''}
+            ${active ? `<div class="verify-text" dir="auto">پیش‌نمایش: کد تأیید شما: MVT-12345 | ${esc(r.text)}${r.link ? ' ' + esc(r.link) : ''}</div>` : ''}
+            <div class="verify-text" style="margin:4px 0 2px">${Jalali.format(new Date(r.created_at), true)}</div>
+            <div class="admin-act-row">
+              ${!active ? `<button class="admin-act ok" data-vadact="activate" data-id="${r.id}" type="button">فعال‌سازی</button>` : ''}
+              ${active ? `<button class="admin-act no" data-vadact="done" data-id="${r.id}" type="button">پایان تبلیغ</button>` : ''}
+              <button class="admin-act ok" data-vadact="edit" data-id="${r.id}" type="button">ویرایش</button>
+              <button class="admin-act no" data-vadact="delete" data-id="${r.id}" type="button">حذف</button>
+            </div>
+          </div>`;
+        }).join('')
+      : '<div class="empty">هنوز تبلیغی برای کد تأیید ثبت نشده</div>';
+    box.innerHTML = html;
+  }
+  async function onAdmVadAction(e) {
+    const btn = e.target.closest('[data-vadact]');
+    if (!btn) return;
+    const act = btn.dataset.vadact, id = +btn.dataset.id;
+    const s = window.VMiniAuth && window.VMiniAuth.current();
+    if (!s) return;
+    btn.disabled = true;
+    try {
+      if (act === 'save') {
+        const t = ($('#vadText').value || '').trim();
+        const l = ($('#vadLink').value || '').trim();
+        if (t.length < 2) { toast('متن تبلیغ را بنویس'); btn.disabled = false; return; }
+        const d = await restPost('rpc/admin_verify_ad_save', { p_token: s.token, p_text: t, p_link: l || null });
+        if (d && d.ok === false) { toast(d.reason === 'text' ? 'متن باید ۲ تا ۸۰ نویسه باشد' : d.reason === 'link' ? 'لینک باید آدرس https یا آیدی ایتا باشد' : 'ثبت ناموفق بود'); btn.disabled = false; return; }
+        toast('تبلیغ ثبت شد و فعال شد');
+        await loadAdmVad(true);
+      } else if (act === 'activate') {
+        const occ = admVad.rows.find((x) => x.id !== id && x.status === 'active');
+        if (occ && !confirm(`«${occ.text}» فعال است و با فعال‌سازی این تبلیغ پایان می‌یابد. ادامه؟`)) { btn.disabled = false; return; }
+        await restPost('rpc/admin_verify_ad_status', { p_token: s.token, p_id: id, p_active: true });
+        toast('فعال شد');
+        await loadAdmVad(true);
+      } else if (act === 'done') {
+        await restPost('rpc/admin_verify_ad_status', { p_token: s.token, p_id: id, p_active: false });
+        toast('تبلیغ پایان یافت');
+        await loadAdmVad(true);
+      } else if (act === 'edit') {
+        const r = admVad.rows.find((x) => x.id === id);
+        if (!r) { btn.disabled = false; return; }
+        const t = prompt('متن تازه:', r.text || '');
+        if (t === null) { btn.disabled = false; return; }
+        const l = prompt('لینک/آیدی تازه (خالی = بدون لینک):', r.link || '');
+        if (l === null) { btn.disabled = false; return; }
+        const d = await restPost('rpc/admin_verify_ad_edit', { p_token: s.token, p_id: id, p_text: t.trim(), p_link: l.trim() || null });
+        if (d && d.ok === false) { toast('ویرایش ناموفق بود'); btn.disabled = false; return; }
+        toast('ویرایش شد');
+        await loadAdmVad(true);
+      } else if (act === 'delete') {
+        if (!confirm('این تبلیغ حذف شود؟')) { btn.disabled = false; return; }
+        await restPost('rpc/admin_verify_ad_delete', { p_token: s.token, p_id: id });
+        toast('حذف شد');
+        await loadAdmVad(true);
+      }
+      renderAdmVad();
+    } catch (err) {
+      toast('خطا؛ دوباره تلاش کن');
+      btn.disabled = false;
+    }
   }
 
   function admFeatBadge(slot) {
@@ -1999,7 +2158,7 @@
   }
 
   function admFeatReport() {
-    const lines = ['📊 گزارش منتخب‌های ویترین مینی — ' + Jalali.format(new Date(), false), ''];
+    const lines = ['📊 گزارش منتخب‌های مینی ویترین — ' + Jalali.format(new Date(), false), ''];
     lines.push('کانال‌های برترین این هفته:');
     admFeat.picks.forEach((c, i) => {
       const lock = (admFeat.overview.locks || []).find((l) => l.slot === i + 1);
@@ -2195,6 +2354,7 @@
     $('#admList').addEventListener('click', onAdmAction);
     $('#admList').addEventListener('click', onAdmFeatAction);
     $('#admList').addEventListener('click', onAdmEditAction);
+    $('#admList').addEventListener('click', onAdmVadAction);
   }
 
   // تأیید/رد درخواست‌های ویرایش آگهی (تب «ویرایش‌ها»)
@@ -2298,7 +2458,7 @@
               <span class="week-card__badge">دعوت‌نامهٔ آماده</span>
               <span class="week-card__name">به کانالت ویترین بده</span>
             </div>
-            <div class="week-card__text">کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند. متن و لینک آماده است؛ فقط بفرست.</div>
+            <div class="week-card__text">کانال، گروه یا کسب‌وکارت را به مینی ویترین اضافه کن تا اهالی شهر پیدایش کنند. متن و لینک آماده است؛ فقط بفرست.</div>
             <button class="btn-primary" id="inviteBtn" type="button" style="width:100%">فرستادن دعوت‌نامه</button>
           </div>
         </div>
@@ -2342,15 +2502,16 @@
             <button type="button" data-tab="needs">نیازها <b id="admN-needs"></b></button>
             <button type="button" data-tab="posts">پست‌ها <b id="admN-posts"></b></button>
             <button type="button" data-tab="featured">منتخب‌ها</button>
+            <button type="button" data-tab="vad">تبلیغ کد</button>
           </div>
           <div id="admList"><div class="loading">در حال بارگذاری…</div></div>
         </div>`;
       $('#logoutBtn').onclick = async () => { await window.VMiniAuth.logout(); renderAccount(); toast('خارج شدی'); };
       $('#inviteBtn').onclick = () => {
         const url = location.origin + location.pathname;
-        const text = 'کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند!';
+        const text = 'کانال، گروه یا کسب‌وکارت را به مینی ویترین اضافه کن تا اهالی شهر پیدایش کنند!';
         if (navigator.share) {
-          navigator.share({ title: 'ویترین مینی', text, url }).catch((e) => { if (e && e.name !== 'AbortError') openShareSheet(text, url); });
+          navigator.share({ title: 'مینی ویترین', text, url }).catch((e) => { if (e && e.name !== 'AbortError') openShareSheet(text, url); });
         } else openShareSheet(text, url);
       };
       // نیازهای من: خواندن مستقیم از REST (رایگان، صفر invocation)
@@ -2487,7 +2648,7 @@
               <span class="week-card__badge">دعوت‌نامهٔ آماده</span>
               <span class="week-card__name">به کانالت ویترین بده</span>
             </div>
-            <div class="week-card__text">کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند. متن و لینک آماده است؛ فقط بفرست.</div>
+            <div class="week-card__text">کانال، گروه یا کسب‌وکارت را به مینی ویترین اضافه کن تا اهالی شهر پیدایش کنند. متن و لینک آماده است؛ فقط بفرست.</div>
             <button class="btn-primary" id="inviteBtn" type="button" style="width:100%">فرستادن دعوت‌نامه</button>
           </div>
         </div>`;
@@ -2499,9 +2660,9 @@
       };
       $('#inviteBtn').onclick = () => {
         const url = location.origin + location.pathname;
-        const text = 'کانال، گروه یا کسب‌وکارت را به ویترین مینی اضافه کن تا اهالی شهر پیدایش کنند!';
+        const text = 'کانال، گروه یا کسب‌وکارت را به مینی ویترین اضافه کن تا اهالی شهر پیدایش کنند!';
         if (navigator.share) {
-          navigator.share({ title: 'ویترین مینی', text, url }).catch((e2) => { if (e2 && e2.name !== 'AbortError') openShareSheet(text, url); });
+          navigator.share({ title: 'مینی ویترین', text, url }).catch((e2) => { if (e2 && e2.name !== 'AbortError') openShareSheet(text, url); });
         } else openShareSheet(text, url);
       };
       const termsRow2 = document.createElement('div');
@@ -2627,10 +2788,11 @@
       if (res.status === 201) {
         $('#registerForm').reset();
         if (typeof resetRegPhoto === 'function') resetRegPhoto();
-        // جایگاه تبلیغ: متن تبلیغ فعال پنل (یک خواندنی رایگان؛ نبودش خطا نیست)
+        // تبلیغ در کد تأیید: متن+لینک تبلیغ فعال (یک خواندنی رایگان؛ نبودش خطا نیست)
         try {
-          const ads = await rest('ads?select=text&status=eq.active&limit=1');
-          state.adText = (ads && ads[0] && ads[0].text) || null;
+          const ads = await rest('verify_ads?select=text,link&status=eq.active&limit=1');
+          const a = (ads && ads[0]) || null;
+          state.adText = a ? a.text + (a.link ? ' ' + a.link : '') : null;
         } catch { state.adText = null; }
         showVerifyCard(name, verifyCode, state.adText);
       } else {
@@ -2644,10 +2806,10 @@
   }
 
   // کارت موفقیت با کد تأیید: متن آماده برای بیو کانال + راهنما
-  // متن آمادهٔ بیو: جایگاه تبلیغ (متن تبلیغ فعال پنل) + کد تأیید — بدون لینک سایت
+  // متن آمادهٔ بیو: نام + کد تأیید + تبلیغِ فعال کد تأیید (متن + لینک/آیدی)
   function verifyPaste(name, code, adText) {
-    const mid = adText ? ` | ${adText}` : '';
-    return `✅ ${name} در ویترین مینی ثبت شد${mid} | کد تأیید: ${code}`;
+    const tail = adText ? ` | ${adText}` : '';
+    return `✅ ${name} در مینی ویترین ثبت شد | کد تأیید: ${code}${tail}`;
   }
 
   function showVerifyCard(name, code, adText) {
@@ -2660,7 +2822,7 @@
         <p class="verify-help"><b>توجه:</b> کد تأیید فقط در کانال یا گروه قرار می‌گیرد و تا ۴۸ ساعت به هیچ عنوان پاک نشود.</p>
         <div class="verify-text" id="verifyText">${esc(paste)}</div>
         <button type="button" class="btn-primary" id="copyVerify">کپی متن</button>
-        <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b></div>
+        <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b>${adText ? ' | ' + esc(adText) : ''}</div>
       </div>`;
     box.hidden = false;
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2790,6 +2952,14 @@
 
   $('#searchInput').addEventListener('input', (e) => {
     state.q = e.target.value;
+    // جستجوی سراسری به نیازها و کسب‌وکارها هم دست دارد؛ اگر هنوز نیامده‌اند بیاور
+    if (state.q && state.q.trim()) {
+      Promise.all([loadNeeds(), loadBusinesses()]).then(() => {
+        if (currentView() !== 'cats') navigate('cats');
+        else renderCats();
+      });
+      return;
+    }
     if (currentView() !== 'cats') navigate('cats');
     else renderCats();
   });
@@ -2963,7 +3133,7 @@
     const el = $('#welcomeSheet');
     if (!el) return;
     const steps = [
-      { t: 'به ویترین مینی خوش آمدی', x: 'اینجا ویترین کانال‌ها، گروه‌ها و کسب‌وکارهای شهر است؛ هر چیزی که لازم داری یک‌جا پیدا می‌کنی.' },
+      { t: 'به مینی ویترین خوش آمدی', x: 'اینجا ویترین کانال‌ها، گروه‌ها و کسب‌وکارهای شهر است؛ هر چیزی که لازم داری یک‌جا پیدا می‌کنی.' },
       { t: 'چه کارهایی می‌توانی بکنی؟', x: 'کانال و کسب‌وکار پیدا کن، در بازار نیاز چیزی که می‌خواهی را بگو، و در «تازه‌ها» آخرین پست‌ها را ببین.' },
       { t: 'شروع کن!', x: 'از جست‌وجو شروع کن یا با دکمهٔ + چیزی ثبت کن. اگر کانال یا کسب‌وکاری داری، خودت را معرفی کن.' },
     ];
