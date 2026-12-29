@@ -25,6 +25,9 @@ import requests
 
 # ---------- تنظیمات ----------
 ARIANET_URL = os.environ.get("ARIANET_URL", "").rstrip("/")
+# پایهٔ REST آریانت همیشه زیر /rest/v1 است؛ اگر آدرس خام داده شد خودش اضافه می‌کند
+if ARIANET_URL and not ARIANET_URL.endswith("/rest/v1"):
+    ARIANET_URL = f"{ARIANET_URL}/rest/v1"
 ARIANET_ANON_KEY = os.environ.get("ARIANET_ANON_KEY", "")
 EITAA_TOKEN = os.environ.get("EITAA_TOKEN", "")
 EITAA_CHAT_ID = os.environ.get("EITAA_CHAT_ID", "11330937")
