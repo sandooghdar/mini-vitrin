@@ -1710,24 +1710,26 @@
   // ─── پنل مدیریت اختصاصی ادمین (حساب من) ───────────────────────────
   // همهٔ داده‌ها با REST/RPC امن (صفر اینوکیشن)؛ جستجو/فیلتر/مرتب‌سازی سمت کلاینت
   const adm = { tab: 'pending', q: '', cat: '', sort: 'new', ready: false, loading: false,
-    data: { channels: [], businesses: [], needs: [], posts: [], pending: [] } };
+    data: { channels: [], businesses: [], needs: [], posts: [], pending: [], edits: [] } };
 
   async function renderAdminPanel() {
     if (!adm.ready && !adm.loading) {
       adm.loading = true;
       const s = window.VMiniAuth && window.VMiniAuth.current();
-      const [ch, bz, nd, ps, pd] = await Promise.allSettled([
+      const [ch, bz, nd, ps, pd, er] = await Promise.allSettled([
         rest('channels?select=id,name,kind,category,link,member_count,votes,status&order=id.desc&limit=200'),
         rest('businesses?select=id,name,category,city,link,status,created_at&order=id.desc&limit=200'),
         rest('needs?select=id,title,category,status,created_at&order=id.desc&limit=200'),
         rest('channel_posts?select=id,text,posted_at,channels!inner(name,category)&order=posted_at.desc&limit=100'),
-        restPost('rpc/admin_pending_submissions', { p_token: s.token })
+        restPost('rpc/admin_pending_submissions', { p_token: s.token }),
+        restPost('rpc/admin_edit_requests', { p_token: s.token })
       ]);
       adm.data.channels = ch.status === 'fulfilled' ? (ch.value || []) : [];
       adm.data.businesses = bz.status === 'fulfilled' ? (bz.value || []) : [];
       adm.data.needs = nd.status === 'fulfilled' ? (nd.value || []) : [];
       adm.data.posts = ps.status === 'fulfilled' ? (ps.value || []) : [];
       adm.data.pending = pd.status === 'fulfilled' ? (pd.value || []) : [];
+      adm.data.edits = er.status === 'fulfilled' ? (er.value || []) : [];
       adminPendingCache = adm.data.pending;
       adm.ready = true; adm.loading = false;
       renderAdmCatFilter();
@@ -1748,7 +1750,7 @@
     let rows = adm.data[key] || [];
     const q = adm.q.trim().toLowerCase();
     if (q) rows = rows.filter((r) => {
-      const hay = [r.name, r.title, r.link, r.city, r.text, r.channels && r.channels.name]
+      const hay = [r.name, r.title, r.link, r.city, r.text, r.target_name, r.channels && r.channels.name]
         .filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -1763,7 +1765,8 @@
     if (!box) return;
     const items = [
       ['channels', 'کانال', 'store'], ['businesses', 'کسب‌وکار', 'store'],
-      ['needs', 'نیاز', 'heart'], ['posts', 'پست', 'clock'], ['pending', 'در انتظار', 'star']
+      ['needs', 'نیاز', 'heart'], ['posts', 'پست', 'clock'], ['pending', 'در انتظار', 'star'],
+      ['edits', 'ویرایش', 'clock']
     ];
     box.innerHTML = items.map(([k, lbl]) => `
       <button type="button" class="adm-stat ${adm.tab === k ? 'on' : ''}" data-admtab="${k}">
@@ -1778,6 +1781,27 @@
   }
 
   function admRow(key, r) {
+    if (key === 'edits') {
+      const kLbl = { need: 'نیاز', business: 'کسب‌وکار', product: 'محصول' }[r.kind] || r.kind;
+      const p = r.payload || {};
+      const rows = Object.entries(p).map(([k, v]) => {
+        const shown = k === 'category' ? ((CFG.CATEGORIES[v] || {}).label || v) : String(v);
+        return `<div class="verify-text" dir="auto"><b>${ITEM_FIELD_LABELS[k] || k}:</b> ${esc(shown)}</div>`;
+      }).join('');
+      return `
+      <div class="mysub-item">
+        <div class="mysub-row">
+          <b>${esc(r.target_name || '—')}</b>
+          <span class="chip" style="background:#FFFBEB;color:#B45309">${kLbl}</span>
+        </div>
+        <div class="verify-text" style="margin:4px 0 2px">درخواست ویرایش · ${when(r.created_at)}</div>
+        ${rows}
+        <div class="admin-act-row">
+          <button class="admin-act ok" data-editact="approve" data-editid="${r.id}" type="button">تأیید و اعمال</button>
+          <button class="admin-act no" data-editact="reject" data-editid="${r.id}" type="button">رد</button>
+        </div>
+      </div>`;
+    }
     if (key === 'pending') return `
       <div class="mysub-item">
         <div class="mysub-row">
@@ -1845,8 +1869,8 @@
     const q = adm.q.trim();
     // جستجوی سراسری: وقتی چیزی تایپ شده، همهٔ پنج بخش یکجا جستجو می‌شوند
     if (q) {
-      const keys = ['channels', 'businesses', 'needs', 'posts', 'pending'];
-      const labels = { channels: 'کانال‌ها', businesses: 'کسب‌وکارها', needs: 'نیازها', posts: 'پست‌ها', pending: 'در انتظار' };
+      const keys = ['channels', 'businesses', 'needs', 'posts', 'pending', 'edits'];
+      const labels = { channels: 'کانال‌ها', businesses: 'کسب‌وکارها', needs: 'نیازها', posts: 'پست‌ها', pending: 'در انتظار', edits: 'ویرایش‌ها' };
       const keep = adm.q; // فیلتر دسته/مرتب‌سازی همزمان با جستجو اعمال می‌شود
       let total = 0;
       let html = '';
@@ -1865,6 +1889,12 @@
     }
     const rows = admFiltered(adm.tab);
     if (adm.tab === 'featured') { renderAdmFeatured(); return; }
+    if (adm.tab === 'edits') {
+      box.innerHTML = (adm.data.edits || []).length
+        ? adm.data.edits.map((r) => admRow('edits', r)).join('')
+        : '<div class="empty">درخواست ویرایشی در انتظار بررسی نیست</div>';
+      return;
+    }
     if (!rows.length) { box.innerHTML = '<div class="empty">موردی در این بخش نیست</div>'; return; }
     box.innerHTML = rows.map((r) => admRow(adm.tab, r)).join('');
   }
@@ -2050,6 +2080,96 @@
     ta.remove();
   }
 
+  // ─── مدیریت آگهی‌های من: فرم ویرایش + حذف (RPC امن، صفر اینوکیشن) ───
+  let myItemsCache = [];
+  const ITEM_FIELDS = {
+    need: [
+      ['title', 'عنوان نیاز', 'text'],
+      ['description', 'توضیح', 'textarea'],
+      ['category', 'دسته', 'cat'],
+      ['location', 'موقعیت (شهر/محله)', 'text'],
+    ],
+    business: [
+      ['name', 'نام کسب‌وکار', 'text'],
+      ['text', 'توضیح', 'textarea'],
+      ['category', 'دسته', 'cat'],
+      ['city', 'شهر', 'text'],
+      ['contact', 'راه ارتباطی', 'text'],
+    ],
+    product: [
+      ['name', 'نام محصول', 'text'],
+      ['description', 'توضیح', 'textarea'],
+      ['category', 'دسته', 'cat'],
+      ['link', 'لینک ایتا (eitaa.com/…)', 'text'],
+    ],
+  };
+  const ITEM_FIELD_LABELS = { title: 'عنوان', description: 'توضیح', location: 'موقعیت', name: 'نام', text: 'توضیح', city: 'شهر', contact: 'راه ارتباطی', category: 'دسته', link: 'لینک' };
+
+  function itemFormHtml(kind, it) {
+    const fields = ITEM_FIELDS[kind] || [];
+    return fields.map(([k, lbl, typ]) => {
+      const val = it && it[k] == null ? '' : String(it[k]);
+      if (typ === 'textarea') return `<label class="myitem-field"><span>${lbl}</span><textarea data-ikf="${k}" rows="3" dir="auto">${esc(val)}</textarea></label>`;
+      if (typ === 'cat') return `<label class="myitem-field"><span>${lbl}</span><select data-ikf="${k}">${Object.entries(CFG.CATEGORIES).map(([ck, c]) => `<option value="${ck}"${ck === val ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select></label>`;
+      return `<label class="myitem-field"><span>${lbl}</span><input data-ikf="${k}" type="text" value="${esc(val)}" dir="auto"></label>`;
+    }).join('') + `
+      <div class="myitem-note">ویرایش هر آگهی فقط یک‌بار در ماه ممکن است و پس از ثبت، باید مدیر تأییدش کند؛ تا آن زمان نسخهٔ فعلی نمایش داده می‌شود.</div>
+      <div class="admin-act-row">
+        <button type="button" class="admin-act ok" data-iact="save">ثبت درخواست ویرایش</button>
+        <button type="button" class="admin-act no" data-iact="cancel">انصراف</button>
+      </div>`;
+  }
+
+  async function onMyItemAction(e) {
+    const btn = e.target.closest('[data-iact]');
+    if (!btn) return;
+    const card = btn.closest('.myitem');
+    if (!card) return;
+    const kind = card.dataset.ikind;
+    const id = card.dataset.iid;
+    const it = myItemsCache.find((x) => String(x.id) === String(id) && x.kind === kind);
+    const act = btn.dataset.iact;
+    const form = card.querySelector('.myitem-form');
+    if (act === 'edit' && form) {
+      form.innerHTML = itemFormHtml(kind, it || {});
+      form.hidden = false;
+      return;
+    }
+    if (act === 'cancel' && form) { form.hidden = true; return; }
+    if (act === 'save' && form) {
+      const fields = {};
+      form.querySelectorAll('[data-ikf]').forEach((el) => { fields[el.dataset.ikf] = el.value.trim(); });
+      btn.disabled = true;
+      try {
+        const s = window.VMiniAuth && window.VMiniAuth.current();
+        const r = await restPost('rpc/my_item_edit', { p_token: s.token, p_kind: kind, p_id: Number(id), p_fields: fields });
+        if (r && r.ok) {
+          form.hidden = true;
+          toast('درخواست ویرایش ثبت شد؛ پس از تأیید مدیر اعمال می‌شود');
+        } else if (r && r.reason === 'monthly') {
+          toast('هر آگهی فقط یک‌بار در ماه قابل ویرایش است');
+        } else if (r && r.reason === 'empty') {
+          toast('تغییری برای ثبت نیست');
+        } else {
+          toast('ثبت ویرایش ناموفق بود');
+        }
+      } catch (err) {
+        toast('ثبت ویرایش ناموفق بود');
+      }
+      btn.disabled = false;
+      return;
+    }
+    if (act === 'del') {
+      const ok = await adminTwoTapDelete(btn, 'rpc/my_item_delete', { p_kind: kind, p_id: Number(id) }, 'آگهی حذف شد');
+      if (ok) {
+        myItemsCache = myItemsCache.filter((x) => !(String(x.id) === String(id) && x.kind === kind));
+        card.remove();
+        const box = $('#myItemsBox');
+        if (box && !box.querySelector('.myitem')) box.innerHTML = '<div class="empty">هنوز آگهی فعالی نداری</div>';
+      }
+    }
+  }
+
   function bindAdminPanel() {
     const tabs = $('#admTabs');
     if (!tabs) return;
@@ -2074,6 +2194,32 @@
     $('#admSort').addEventListener('change', (e) => { adm.sort = e.target.value; renderAdmList(); });
     $('#admList').addEventListener('click', onAdmAction);
     $('#admList').addEventListener('click', onAdmFeatAction);
+    $('#admList').addEventListener('click', onAdmEditAction);
+  }
+
+  // تأیید/رد درخواست‌های ویرایش آگهی (تب «ویرایش‌ها»)
+  async function onAdmEditAction(e) {
+    const b = e.target.closest('[data-editact]');
+    if (!b) return;
+    const rid = Number(b.dataset.editid);
+    const approve = b.dataset.editact === 'approve';
+    b.disabled = true;
+    try {
+      const s = window.VMiniAuth && window.VMiniAuth.current();
+      const r = await restPost('rpc/admin_review_edit', { p_req_id: rid, p_approve: approve, p_token: s.token });
+      if (r && r.ok) {
+        adm.data.edits = (adm.data.edits || []).filter((x) => x.id !== rid);
+        renderAdmStats();
+        renderAdmList();
+        toast(approve ? 'ویرایش اعمال شد و به کاربر اعلان رفت' : 'ویرایش رد شد و به کاربر اعلان رفت');
+      } else {
+        toast('انجام نشد؛ دوباره تلاش کن');
+        b.disabled = false;
+      }
+    } catch (err) {
+      toast('انجام نشد؛ دوباره تلاش کن');
+      b.disabled = false;
+    }
   }
 
   async function onAdmAction(e) {
@@ -2165,6 +2311,11 @@
           <div id="mySubsBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>
         <div class="section">
+          <div class="section-head"><h2>مدیریت آگهی‌های من</h2></div>
+          <p class="admin-hint">ویرایش هر آگهی (نیاز، کسب‌وکار، محصول) فقط یک‌بار در ماه و با تأیید مدیر؛ حذف فوری است. کانال و گروه فقط قابل حذف‌اند.</p>
+          <div id="myItemsBox"><div class="loading">در حال بارگذاری…</div></div>
+        </div>
+        <div class="section">
           <div class="section-head"><h2>ذخیره‌شده‌های من</h2></div>
           <div id="myBookmarksBox"><div class="loading">در حال بارگذاری…</div></div>
         </div>
@@ -2185,6 +2336,7 @@
           </div>
           <div class="adm-tabs" id="admTabs">
             <button type="button" data-tab="pending" class="on">در انتظار <b id="admN-pending"></b></button>
+            <button type="button" data-tab="edits">ویرایش‌ها <b id="admN-edits"></b></button>
             <button type="button" data-tab="channels">کانال‌ها <b id="admN-channels"></b></button>
             <button type="button" data-tab="businesses">کسب‌وکارها <b id="admN-businesses"></b></button>
             <button type="button" data-tab="needs">نیازها <b id="admN-needs"></b></button>
@@ -2228,7 +2380,9 @@
           ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">تأیید شد</span>'
           : st === 'rejected'
             ? '<span class="chip" style="background:#FEF2F2;color:#DC2626">رد شد</span>'
-            : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
+            : st === 'deleted'
+              ? '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف شد</span>'
+              : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
         $('#mySubsBox').innerHTML = (subs || []).length
           ? subs.map((r) => `
               <div class="mysub-item">
@@ -2242,6 +2396,37 @@
           : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
       } catch (e) {
         $('#mySubsBox').innerHTML = '<div class="empty">دریافت ثبت‌های تو ناموفق بود</div>';
+      }
+      // مدیریت آگهی‌های من: ویرایش (یک‌بار در ماه، با تأیید مدیر) و حذف — RPC امن، صفر اینوکیشن
+      try {
+        myItemsCache = (await restPost('rpc/my_items', { p_token: s.token })) || [];
+        const iKind = { channel: 'کانال', group: 'گروه', business: 'کسب‌وکار', product: 'محصول', need: 'نیاز' };
+        const iBadge = (st) => (st === 'approved' || st === 'open')
+          ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">فعال</span>'
+          : st === 'pending'
+            ? '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار تأیید</span>'
+            : st === 'closed'
+              ? '<span class="chip" style="background:#F3F4F6;color:#6B7280">بسته</span>'
+              : '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف‌شده</span>';
+        $('#myItemsBox').innerHTML = (myItemsCache || []).length
+          ? myItemsCache.map((it) => `
+              <div class="mysub-item myitem" data-ikind="${esc(it.kind)}" data-iid="${esc(it.id)}">
+                <div class="mysub-row">
+                  <b>${esc(it.name || '—')}</b>
+                  <span class="chip" style="background:#F1F5F9;color:#475569">${iKind[it.kind] || ''}</span>
+                  ${iBadge(it.status)}
+                </div>
+                ${it.status === 'deleted' ? '' : `
+                <div class="myitem-act">
+                  ${it.editable ? `<button type="button" class="myitem-btn" data-iact="edit">ویرایش</button>` : ''}
+                  <button type="button" class="myitem-btn no" data-iact="del"><span>حذف</span></button>
+                </div>
+                <div class="myitem-form" hidden></div>`}
+              </div>`).join('')
+          : '<div class="empty">هنوز آگهی فعالی نداری؛ آگهی‌های تأییدشدهٔ تو اینجا برای ویرایش و حذف می‌آیند</div>';
+        $('#myItemsBox').addEventListener('click', onMyItemAction);
+      } catch (e) {
+        $('#myItemsBox').innerHTML = '<div class="empty">دریافت آگهی‌ها ناموفق بود</div>';
       }
       // ذخیره‌شده‌های من: بوکمارک‌های کاربر (REST رایگان؛ الگوی رأی/کلیک با visitor)
       try {
