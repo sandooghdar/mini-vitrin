@@ -1191,7 +1191,7 @@
             </div>
             <div class="passport__name-row" style="margin-top:4px">
               <span class="passport__cat">${catLabel}</span>
-              ${c.eitaa_verified ? `<span class="badge badge--vitrine" title="تأییدشده توسط مینی ویترین">${icon('check')} تایید ویترینم</span>` : ''}
+              ${c.eitaa_verified ? `<span class="badge badge--vitrine" title="تأییدشده توسط مینی ویترین">${icon('check')} تایید مینی ویترین</span>` : ''}
             </div>
           </div>
         </div>
@@ -2241,6 +2241,24 @@
 
   // ─── مدیریت آگهی‌های من: فرم ویرایش + حذف (RPC امن، صفر اینوکیشن) ───
   let myItemsCache = [];
+  // کش ثبت‌های من برای دکمهٔ کپی متن تأیید (شنوندهٔ یک‌بار بسته می‌شود)
+  let mySubsCache = [];
+  let mySubsBound = false;
+  function bindMySubsCopy() {
+    if (mySubsBound) return;
+    mySubsBound = true;
+    $('#mySubsBox').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-mycopy]');
+      if (!btn) return;
+      const r = (mySubsCache || []).find((x) => String(x.id) === btn.dataset.mycopy);
+      if (!r || !r.verify_code) return;
+      const paste = verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText);
+      const done = () => toast('متن کپی شد');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(paste).then(done).catch(() => fallbackCopy(paste, done));
+      } else fallbackCopy(paste, done);
+    });
+  }
   const ITEM_FIELDS = {
     need: [
       ['title', 'عنوان نیاز', 'text'],
@@ -2539,13 +2557,15 @@
       // ثبت‌های من: با RPC امن my_submissions (توکن نشست؛ رایگان با REST)
       try {
         const subs = await restPost('rpc/my_submissions', { p_token: s.token });
+        mySubsCache = subs || [];
         const stBadge = (st) => st === 'approved'
-          ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">تأیید شد</span>'
+          ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">تأیید مالکیت شد</span>'
           : st === 'rejected'
             ? '<span class="chip" style="background:#FEF2F2;color:#DC2626">رد شد</span>'
             : st === 'deleted'
               ? '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف شد</span>'
               : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
+        const myPaste = (r) => verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText);
         $('#mySubsBox').innerHTML = (subs || []).length
           ? subs.map((r) => `
               <div class="mysub-item">
@@ -2553,13 +2573,15 @@
                   <b>${esc(r.name)}</b>${stBadge(r.status)}
                 </div>
                 ${r.status === 'pending' && r.verify_code ? `
-                  <div class="verify-text" style="margin:8px 0 6px">${esc(verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText))}</div>
-                  <div class="verify-help">این متن را کامل (شامل تبلیغ) در کانال یا گروه خود بگذارید؛ فقط کد تأیید کافی نیست و تأیید نمی‌شود. تا ۴۸ ساعت پاک نکنید تا خودکار تأیید شود</div>` : ''}
+                  <div class="verify-text" style="margin:8px 0 6px">${esc(myPaste(r))}</div>
+                  <button type="button" class="btn-primary" data-mycopy="${esc(r.id)}" style="padding:8px 16px;font-size:13px;margin-bottom:6px">کپی متن تأیید</button>
+                  <div class="verify-help">این متن را کامل (شامل تبلیغ) در کانال یا گروه خود بگذارید؛ فقط کد تأیید کافی نیست و تأیید نمی‌شود. متن و ترتیب آن را تغییر ندهید. تا ۴۸ ساعت پاک نکنید تا خودکار تأیید شود</div>` : ''}
               </div>`).join('')
           : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
       } catch (e) {
         $('#mySubsBox').innerHTML = '<div class="empty">دریافت ثبت‌های تو ناموفق بود</div>';
       }
+      bindMySubsCopy();
       // مدیریت آگهی‌های من: ویرایش (یک‌بار در ماه، با تأیید مدیر) و حذف — RPC امن، صفر اینوکیشن
       try {
         myItemsCache = (await restPost('rpc/my_items', { p_token: s.token })) || [];
