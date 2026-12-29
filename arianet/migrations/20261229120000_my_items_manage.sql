@@ -1,24 +1,17 @@
--- ۲۹ دی ۱۴۰۵ — ماژول «آگهی‌های من»: حذف و ویرایش ماهانه با تأیید مدیر
--- حذف = نرم (status='deleted') تا رکورد و تاریخچه حفظ شود و در فهرست عمومی نیاید.
--- ویرایش = درخواست در edit_requests؛ فقط یک‌بار در ماه برای هر آگهی؛
---          پس از تأیید مدیر روی ردیف زنده اعمال می‌شود و به کاربر اعلان می‌رود.
-
 create table if not exists public.edit_requests (
   id          bigint generated always as identity primary key,
   user_id     bigint not null references public.app_users(id) on delete cascade,
-  kind        text not null,                 -- need | business | product
-  target_id   bigint not null,               -- شناسهٔ ردیف زنده در needs/businesses/channels
+  kind        text not null,
+  target_id   bigint not null,
   payload     jsonb not null default '{}',
-  status      text not null default 'pending', -- pending | approved | rejected
+  status      text not null default 'pending',
   created_at  timestamptz not null default now(),
   reviewed_at timestamptz
 );
-
 alter table public.edit_requests enable row level security;
 create index if not exists edit_requests_target_idx on public.edit_requests (kind, target_id);
 create index if not exists edit_requests_user_idx   on public.edit_requests (user_id);
 
--- ── ۱) آگهی‌های من: نیازها + ثبت‌های تأییدشده (کانال/گروه/کسب‌وکار/محصول) ──
 create or replace function public.my_items(p_token text)
 returns jsonb
 language plpgsql
@@ -38,7 +31,6 @@ begin
    where token = p_token and expires_at > now() limit 1;
   if v_user is null then return v_items; end if;
 
-  -- نیازها (ویرایش‌پذیر)
   for r in
     select n.id, n.title, n.description, n.category, n.location, n.status, n.created_at,
            (select max(e.created_at) from edit_requests e
@@ -54,7 +46,6 @@ begin
       'created_at',r.created_at,'last_edit_at',r.le);
   end loop;
 
-  -- ثبت‌های تأییدشده: کسب‌وکار در businesses، بقیه در channels
   for r in
     select s.id as sub_id, s.kind, s.name, s.category, s.link, s.city, s.contact, s.created_at
       from channel_submissions s
@@ -93,7 +84,6 @@ begin
   return v_items;
 end $$;
 
--- ── ۲) حذف آگهی خودی (نرم) ──
 create or replace function public.my_item_delete(p_token text, p_kind text, p_id bigint)
 returns jsonb
 language plpgsql
@@ -150,7 +140,6 @@ begin
   return jsonb_build_object('ok',false,'reason','badkind');
 end $$;
 
--- ── ۳) درخواست ویرایش (فقط نیاز/کسب‌وکار/محصول؛ یک‌بار در ماه) ──
 create or replace function public.my_item_edit(p_token text, p_kind text, p_id bigint, p_fields jsonb)
 returns jsonb
 language plpgsql
@@ -173,7 +162,6 @@ begin
     return jsonb_build_object('ok',false,'reason','badkind');
   end if;
 
-  -- مالکیت
   if p_kind = 'need' then
     if not exists (select 1 from needs where id = p_id and creator_user_id = v_user) then
       return jsonb_build_object('ok',false,'reason','notfound');
@@ -198,7 +186,6 @@ begin
     end if;
   end if;
 
-  -- قانون یک‌بار در ماه
   select max(created_at) into v_last from edit_requests
    where kind = p_kind and target_id = p_id;
   if v_last is not null and v_last > now() - interval '29 days' then
@@ -206,7 +193,6 @@ begin
       'next_at', v_last + interval '30 days');
   end if;
 
-  -- پالایش فیلدها (فقط فیلدهای مجاز هر نوع، با سقف طول)
   if p_fields ? 'category' and p_fields->>'category' in
      ('shopping','service','education','entertainment','news','local') then
     v_cat := p_fields->>'category';
@@ -241,7 +227,7 @@ begin
     if v_cat is not null then
       v_payload := v_payload || jsonb_build_object('category', v_cat);
     end if;
-  else -- product
+  else
     if p_fields ? 'name' and btrim(coalesce(p_fields->>'name','')) <> '' then
       v_payload := v_payload || jsonb_build_object('name', left(btrim(p_fields->>'name'), 80));
     end if;
@@ -266,7 +252,6 @@ begin
   return jsonb_build_object('ok',true);
 end $$;
 
--- ── ۴) فهرست درخواست‌های ویرایش در انتظار (فقط مدیر) ──
 create or replace function public.admin_edit_requests(p_token text)
 returns jsonb
 language plpgsql
@@ -297,7 +282,6 @@ begin
   ), '[]'::jsonb);
 end $$;
 
--- ── ۵) تأیید/رد درخواست ویرایش (فقط مدیر) + اعلان به کاربر ──
 create or replace function public.admin_review_edit(p_req_id bigint, p_approve boolean, p_token text)
 returns jsonb
 language plpgsql

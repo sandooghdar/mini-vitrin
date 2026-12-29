@@ -1,8 +1,3 @@
--- ۲۹ دی ۱۴۰۵ — قانون عمر آگهی: کسب‌وکار، محصول و نیاز بیشتر از ۳۰ روز نمی‌مانند
--- پس از ۳۰ روز status='expired' می‌شود (از برنامک و سایت محو می‌شود، رکورد می‌ماند)
--- و به مالک اعلان می‌رود. کانال و گروه مشمول انقضا نیستند.
--- فراخوانی روزانه: ورک‌فلو گیت‌هاب expire-ads.yml → RPC expire_old_ads
-
 create or replace function public.expire_old_ads()
 returns jsonb
 language plpgsql
@@ -14,7 +9,6 @@ declare
   v_prod int := 0;
   v_need int := 0;
 begin
-  -- کسب‌وکارها: اعلان اول، بعد تغییر وضعیت
   insert into notifications (user_id, title, body, kind)
   select o.uid, 'آگهی شما منقضی شد',
          'آگهی «' || o.name || '» پس از ۳۰ روز از ویترین حذف شد؛ اگر درست است، دوباره ثبتش کن.',
@@ -36,7 +30,6 @@ begin
   update businesses b set status = 'expired' from old where b.id = old.id;
   get diagnostics v_biz = row_count;
 
-  -- محصولات (channels با kind='product')
   insert into notifications (user_id, title, body, kind)
   select o.uid, 'آگهی شما منقضی شد',
          'آگهی «' || o.name || '» پس از ۳۰ روز از ویترین حذف شد؛ اگر درست است، دوباره ثبتش کن.',
@@ -60,7 +53,6 @@ begin
   update channels c set status = 'expired' from old where c.id = old.id;
   get diagnostics v_prod = row_count;
 
-  -- نیازهای باز
   insert into notifications (user_id, title, body, kind)
   select n.creator_user_id, 'نیاز شما منقضی شد',
          'نیاز «' || n.title || '» پس از ۳۰ روز بسته شد؛ اگر هنوز لازم است، دوباره ثبتش کن.',
@@ -81,7 +73,6 @@ end $$;
 
 grant execute on function public.expire_old_ads() to anon;
 
--- my_items: تاریخ انقضا برای نمایش «X روز مانده» در برنامک
 create or replace function public.my_items(p_token text)
 returns jsonb
 language plpgsql
@@ -102,7 +93,6 @@ begin
    where token = p_token and expires_at > now() limit 1;
   if v_user is null then return v_items; end if;
 
-  -- نیازها (ویرایش‌پذیر؛ عمر ۳۰ روزه)
   for r in
     select n.id, n.title, n.description, n.category, n.location, n.status, n.created_at,
            (select max(e.created_at) from edit_requests e
@@ -119,7 +109,6 @@ begin
       'expires_at', r.created_at + interval '30 days');
   end loop;
 
-  -- ثبت‌های تأییدشده: کسب‌وکار در businesses، بقیه در channels
   for r in
     select s.id as sub_id, s.kind, s.name, s.category, s.link, s.city, s.contact, s.created_at
       from channel_submissions s
