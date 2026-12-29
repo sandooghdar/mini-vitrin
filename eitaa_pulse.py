@@ -150,14 +150,37 @@ def patch_channel(channel_id, payload):
     request_with_retry("PATCH", url, json=payload)
 
 
-def check_ownership_code(html: str, code) -> bool:
-    """بررسی تأیید مالکیت (الگوی ویترینم): آیا کد (مثل MVT-12345) در صفحهٔ وب
-    کانال (بیوگرافی یا پست‌ها) دیده می‌شود؟ ارقام فارسی به لاتین تبدیل و
-    جست‌وجو به بزرگی و کوچکی حروف حساس نیست."""
-    if not html or not code:
+def norm_page_text(html: str) -> str:
+    """نرمال‌سازی متن صفحه برای جست‌وجو: ارقام فارسی به لاتین، حروف کوچک،
+    فاصله‌های تکراری به یکی (تا بیوی ایتا با هر فاصله/خط تطبیق شود)."""
+    if not html:
+        return ""
+    t = str(html).translate(FA_DIGITS).lower()
+    return " ".join(t.split())
+
+
+def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
+    """بررسی تأیید مالکیت با ضدتقلب: فقط کد کافی نیست. هر سه جزء باید در
+    صفحهٔ وب کانال (بیوگرافی یا پست‌ها) دیده شود:
+      ۱) جملهٔ «{نام} در مینی ویترین ثبت شد»
+      ۲) «کد تأیید: {کد}»
+      ۳) متن تبلیغِ عکس‌گرفته‌شده هنگام تولید کد (اگر هنگام ثبت تبلیغ فعال بود)
+    اگر تبلیغ در بیو نباشد، تأیید خودکار انجام نمی‌شود و ثبت برای تأیید دستی
+    مدیر می‌ماند."""
+    text = norm_page_text(html)
+    if not text or not code:
         return False
-    text = str(html).translate(FA_DIGITS).lower()
-    return str(code).translate(FA_DIGITS).strip().lower() in text
+    if f"کد تأیید: {str(code).strip().lower()}" not in text:
+        return False
+    if name:
+        nl = " ".join(str(name).strip().lower().split())
+        phrase = (f"{nl} در مینی ویترین ثبت شد", f"{nl} در ویترین مینی ثبت شد")
+        if not any(p in text for p in phrase):
+            return False
+    if ad_snapshot:
+        if " ".join(str(ad_snapshot).strip().lower().split()) not in text:
+            return False
+    return True
 
 
 def process_submissions():
@@ -167,7 +190,7 @@ def process_submissions():
     اگر کد نبود، ثبت دست‌نخورده می‌ماند تا مدیر دستی تأیید کند."""
     url = (
         f"{ARIANET_URL}/channel_submissions?select=id,name,kind,category,link,"
-        "description,verify_code&status=eq.pending&verify_code=not.is.null&order=id.asc&limit=50"
+        "description,verify_code,ad_snapshot&status=eq.pending&verify_code=not.is.null&order=id.asc&limit=50"
     )
     try:
         subs = request_with_retry("GET", url).json()
@@ -178,8 +201,23 @@ def process_submissions():
         print("ثبت در انتظاری با کد تأیید نیست", flush=True)
         return
     print(f"تعداد ثبت‌های در انتظار با کد تأیید: {len(subs)}", flush=True)
+    # تبلیغ فعال فعلی: فقط برای ثبت‌های قدیمیِ بدون عکس تبلیغ (fallback)
+    active_ad = None
+    try:
+        vads = request_with_retry(
+            "GET",
+            f"{ARIANET_URL}/verify_ads?select=text,link&status=eq.active&limit=1",
+        ).json()
+        if vads:
+            active_ad = (vads[0].get("text") or "") + (
+                " " + vads[0]["link"] if vads[0].get("link") else ""
+            )
+            active_ad = active_ad.strip() or None
+    except Exception:
+        active_ad = None
     for sb in subs:
         code = sb.get("verify_code")
+        eff_ad = sb.get("ad_snapshot") or active_ad
         link = sb.get("link", "")
         username = extract_username(link)
         jhash = extract_joinchat_hash(link)
@@ -191,7 +229,7 @@ def process_submissions():
                 page_html = fetch_page_html(username)
         except Exception as e:
             print(f"   ⚠ واکشی صفحه برای ثبت {sb['id']} ناموفق: {e}", flush=True)
-        if page_html and check_ownership_code(page_html, code):
+        if page_html and check_ownership_code(page_html, code, sb.get("name"), eff_ad):
             # ۱) ساخت کانال (بدون تکرار)  ۲) کسب‌وکار → جدول businesses هم
             dup = request_with_retry(
                 "GET",
@@ -223,7 +261,7 @@ def process_submissions():
             )
             print(f"   ✅ ثبت «{sb.get('name')}» خودکار تأیید شد (کد در کانال پیدا شد)", flush=True)
         else:
-            print(f"   ⏳ ثبت «{sb.get('name')}»: کد تأیید هنوز در کانال دیده نشده", flush=True)
+            print(f"   ⏳ ثبت «{sb.get('name')}»: متن کامل کد تأیید (کد + تبلیغ) هنوز در کانال دیده نشده", flush=True)
 
 
 def fetch_page_html(username):

@@ -2553,8 +2553,8 @@
                   <b>${esc(r.name)}</b>${stBadge(r.status)}
                 </div>
                 ${r.status === 'pending' && r.verify_code ? `
-                  <div class="verify-text" style="margin:8px 0 6px">${esc(verifyPaste(r.name, r.verify_code, state.adText))}</div>
-                  <div class="verify-help">این متن را در کانال یا گروه خود بگذارید؛ تا ۴۸ ساعت پاک نکنید تا خودکار تأیید شود</div>` : ''}
+                  <div class="verify-text" style="margin:8px 0 6px">${esc(verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText))}</div>
+                  <div class="verify-help">این متن را کامل (شامل تبلیغ) در کانال یا گروه خود بگذارید؛ فقط کد تأیید کافی نیست و تأیید نمی‌شود. تا ۴۸ ساعت پاک نکنید تا خودکار تأیید شود</div>` : ''}
               </div>`).join('')
           : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
       } catch (e) {
@@ -2756,6 +2756,13 @@
       return;
     }
     const linkNorm = 'https://' + link.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+    // تبلیغ در کد تأیید: پیش از ثبت خوانده می‌شود تا عکسِ لحظهٔ تولید کد همراه ثبت ذخیره شود
+    // و نبض همان متن ذخیره‌شده را در کانال جست‌وجو کند (تعویض تبلیغ، تأییدهای در انتظار را نمی‌شکند)
+    try {
+      const ads = await rest('verify_ads?select=text,link&status=eq.active&limit=1');
+      const a = (ads && ads[0]) || null;
+      state.adText = a ? a.text + (a.link ? ' ' + a.link : '') : null;
+    } catch { state.adText = null; }
     const btn = $('#registerForm button[type=submit]');
     btn.disabled = true;
     try {
@@ -2777,6 +2784,7 @@
         } catch { toast('عکس آپلود نشد؛ بدون عکس ثبت شد'); }
       }
       if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
+      if (state.adText) row.ad_snapshot = state.adText; // عکس تبلیغ برای بررسی ضدتقلب نبض
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
         // return=minimal: جدول ثبت‌ها سیاست SELECT برای anon ندارد و خواندنِ
@@ -2788,12 +2796,6 @@
       if (res.status === 201) {
         $('#registerForm').reset();
         if (typeof resetRegPhoto === 'function') resetRegPhoto();
-        // تبلیغ در کد تأیید: متن+لینک تبلیغ فعال (یک خواندنی رایگان؛ نبودش خطا نیست)
-        try {
-          const ads = await rest('verify_ads?select=text,link&status=eq.active&limit=1');
-          const a = (ads && ads[0]) || null;
-          state.adText = a ? a.text + (a.link ? ' ' + a.link : '') : null;
-        } catch { state.adText = null; }
         showVerifyCard(name, verifyCode, state.adText);
       } else {
         toast('ثبت ناموفق بود (کد ' + res.status + ')');
@@ -2819,7 +2821,7 @@
       <div class="verify-card">
         <div class="verify-title">ثبت شد؛ یک قدم مانده</div>
         <p class="verify-help">این متن را در کانال یا گروه خود بگذارید. با اجرای بعدی نبض، کد در کانال یا گروه پیدا می‌شود و ثبت شما <b>به‌صورت خودکار تأیید</b> می‌شود. اگر کد را نگذارید، تأیید دستی مدیر انجام می‌شود و تیک سبز در کارت کانال یا گروه شما نمایش داده نخواهد شد.</p>
-        <p class="verify-help"><b>توجه:</b> کد تأیید فقط در کانال یا گروه قرار می‌گیرد و تا ۴۸ ساعت به هیچ عنوان پاک نشود.</p>
+        <p class="verify-help"><b>توجه:</b> باید <b>کل متن بالا</b> در کانال یا گروه قرار گیرد؛ اگر فقط کد تأیید (مثل MVT-12345) را بگذارید، نبض تأیید نمی‌کند. کد تأیید تا ۴۸ ساعت به هیچ عنوان پاک نشود.</p>
         <div class="verify-text" id="verifyText">${esc(paste)}</div>
         <button type="button" class="btn-primary" id="copyVerify">کپی متن</button>
         <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b>${adText ? ' | ' + esc(adText) : ''}</div>
