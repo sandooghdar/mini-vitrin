@@ -105,6 +105,33 @@ def rest_get(path, query=""):
         return None
 
 
+def pick_fallback(kind, days=6):
+    """مسیر جایگزین وقتی RPC در دسترس نیست (مثل 404 کش اسکیما):
+    انتخاب چرخشی با خواندن مستقیم جدول‌ها و گزارش؛ فقط ثبت گزارش انجام نمی‌شود."""
+    if kind == "channel":
+        rows = rest_get(
+            "channels",
+            "select=id,name,link,description,category,member_count"
+            "&status=eq.approved&order=member_count.desc.nullslast&limit=100",
+        )
+    else:
+        rows = rest_get(
+            "businesses",
+            "select=id,name,text,city,category,contact,photo"
+            "&status=eq.approved&order=id&limit=100",
+        )
+    if not rows:
+        return None
+    logged = rest_get(
+        "post_log",
+        f"select=ref_id&kind=eq.{kind}&order=posted_at.desc&limit=200",
+    ) or []
+    recent = {l.get("ref_id") for l in logged}
+    fresh = [r for r in rows if r.get("id") not in recent]
+    pool = fresh or rows
+    return pool[0]
+
+
 def rpc_pick(kind, slot, days=6):
     """انتخاب چرخشی کانال/کسب‌وکار (بدون تکرار در days روز) + ثبت در گزارش"""
     try:
@@ -122,8 +149,13 @@ def rpc_pick(kind, slot, days=6):
             return None
         return data
     except Exception as exc:
-        print(f"⚠ daily_post_pick ناموفق: {exc}")
-        return None
+        body = ""
+        resp = getattr(exc, "response", None)
+        if resp is not None:
+            body = f" | پاسخ: {clean(str(resp.text), 200)}"
+        print(f"⚠ daily_post_pick ناموفق: {exc}{body}")
+        print("↩ استفاده از مسیر جایگزین انتخاب چرخشی")
+        return pick_fallback(kind, days)
 
 
 # ---------- سازندهٔ متن هر پست ----------

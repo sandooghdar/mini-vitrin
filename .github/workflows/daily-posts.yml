@@ -49,9 +49,11 @@ jobs:
       - name: تعیین نوع پست از زمان‌بندی
         id: type
         run: |
+          # dispatch با نوع مشخص → همان نوع؛ زمان‌بندی → بر اساس ساعت؛
+          # dispatch با نوع خالی → خالی می‌ماند و مرحلهٔ اجرا هر شش پست را می‌فرستد
           if [ -n "${{ github.event.inputs.post_type }}" ]; then
             echo "type=${{ github.event.inputs.post_type }}" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
             case "${{ github.event.schedule }}" in
               '30 4 * * *')  echo "type=morning" >> "$GITHUB_OUTPUT" ;;
               '0  7 * * *')  echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
