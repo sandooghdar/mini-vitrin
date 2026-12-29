@@ -380,12 +380,18 @@
   .bell-btn { position: relative; background: rgba(255,255,255,0.2); border: none; border-radius: 12px; width: 40px; height: 40px; cursor: pointer; flex-shrink: 0; }
   .bell-btn svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .bell-badge { position: absolute; top: -4px; left: -4px; background: #EF4444; color: #fff; font-size: 10px; font-weight: 700; min-width: 17px; height: 17px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
-  .bell-panel { position: absolute; top: 12px; right: 12px; left: 12px; max-width: 360px; margin-inline: auto; background: var(--card); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); z-index: 40; overflow: hidden; }
+  .bell-panel { position: fixed; top: 60px; right: 12px; left: 12px; max-width: 360px; margin-inline: auto; background: var(--card); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); z-index: 60; overflow: hidden; }
   .header { position: relative; }
   .bell-panel__head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; font-weight: 700; font-size: 14px; border-bottom: 1px solid var(--line); }
+  .bell-head-count { font-size: 11px; font-weight: 800; color: #F97316; }
+  .bell-head-actions { display: flex; gap: 6px; align-items: center; }
+  .bell-clear { font: inherit; font-size: 11px; font-weight: 700; color: #B45309; background: #FEF3C7; border: none; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
   .bell-panel__head button { background: none; border: none; font-size: 15px; cursor: pointer; color: var(--muted); }
   #bellList { max-height: 55vh; overflow-y: auto; }
   .notif-item { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .notif-item.unread { background: #FFF7ED; border-right: 3px solid #F97316; padding-right: 9px; }
+  .notif-item__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; gap: 8px; }
+  .notif-mark { font: inherit; font-size: 11px; font-weight: 700; color: #C2410C; background: #FFEDD5; border: none; border-radius: 999px; padding: 3px 10px; cursor: pointer; flex-shrink: 0; }
   .notif-item:last-child { border-bottom: none; }
   .notif-item__title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
   .notif-item__dot { width: 7px; height: 7px; border-radius: 50%; background: #F97316; flex-shrink: 0; }
@@ -1013,7 +1019,13 @@
       </a>
     </div>
     <div class="bell-panel" id="bellPanel" hidden>
-      <div class="bell-panel__head">اعلان‌ها <button id="bellClose" aria-label="بستن">✕</button></div>
+      <div class="bell-panel__head">
+        <span>اعلان‌ها <b id="bellHeadCount" class="bell-head-count"></b></span>
+        <span class="bell-head-actions">
+          <button id="bellClear" class="bell-clear" hidden type="button">پاک‌کردن خوانده‌شده‌ها</button>
+          <button id="bellClose" aria-label="بستن">✕</button>
+        </span>
+      </div>
       <div id="bellList"><div class="loading">در حال بارگذاری…</div></div>
     </div>
   </header>
@@ -1208,6 +1220,6 @@
 <script src="auth.js?v=51"></script>
 <script src="iran-cities.js?v=48"></script>
 <script src="jalali.js?v=62"></script>
-<script src="app.js?v=62"></script>
+<script src="app.js?v=63"></script>
 </body>
 </html>

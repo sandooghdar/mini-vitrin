@@ -2618,7 +2618,8 @@
   });
 
   // ── زنگولهٔ اعلان‌ها (الگوی notify.js ویترینم؛ همه با REST، صفر invocation) ──
-  // بدون کش: هر بار خواندن تازه از REST (رایگان) تا اعلان تازه فوراً دیده شود
+  // خوانده‌شدن فقط با دکمهٔ «خوانده شد»؛ نقطه و شمارنده تا آن وقت نمایان می‌ماند
+  let bellItems = [];
   async function fetchNotifications() {
     const s = window.VMiniAuth.current();
     if (s) return (await restPost('rpc/my_notifications', { p_token: s.token })) || [];
@@ -2628,45 +2629,81 @@
     const badge = $('#bellBadge');
     try {
       const items = await fetchNotifications();
-      const unread = items.filter((n) => n.unread !== false).length;
+      bellItems = items;
+      const s = window.VMiniAuth.current();
+      const unread = s ? items.filter((n) => n.unread).length : 0; // بدون ورود: بدون شمارنده
       badge.hidden = unread === 0;
       badge.textContent = faDigits(unread);
+      if (!$('#bellPanel').hidden) renderBellList(items);
     } catch (e) { badge.hidden = true; }
   }
   function renderBellList(items) {
+    const loggedIn = !!window.VMiniAuth.current();
+    const unread = loggedIn ? items.filter((n) => n.unread).length : 0;
+    $('#bellHeadCount').textContent = unread ? `${faDigits(unread)} خوانده‌نشده` : '';
+    $('#bellClear').hidden = !loggedIn || unread === items.length; // فقط وقتی خوانده‌شده‌ای هست
     $('#bellList').innerHTML = items.length
       ? items.map((n) => `
-          <div class="notif-item">
-            <div class="notif-item__title">${n.unread ? '<span class="notif-item__dot"></span>' : ''}${esc(n.title || 'اعلان')}</div>
+          <div class="notif-item${loggedIn && n.unread ? ' unread' : ''}">
+            <div class="notif-item__title">${loggedIn && n.unread ? '<span class="notif-item__dot"></span>' : ''}${esc(n.title || 'اعلان')}</div>
             ${n.body ? `<div class="notif-item__body">${esc(n.body)}</div>` : ''}
-            <div class="notif-item__time">${when(n.created_at)}</div>
+            <div class="notif-item__foot">
+              <span class="notif-item__time">${when(n.created_at)}</span>
+              ${loggedIn && n.unread ? `<button type="button" class="notif-mark" data-markread="${n.id}">خوانده شد</button>` : ''}
+            </div>
           </div>`).join('')
       : '<div class="empty" style="padding:16px">اعلانی نیست</div>';
   }
   $('#bellBtn').addEventListener('click', async () => {
     const panel = $('#bellPanel');
     panel.hidden = !panel.hidden;
-    if (panel.hidden) return;
+    if (panel.hidden) { refreshBell(); return; }
     try {
       const items = await fetchNotifications();
-      renderBellList(items);
-      $('#bellBadge').hidden = true;
-      // خوانده‌شده‌ها (فقط برای کاربر واردشده؛ RPC امن)
-      const s = window.VMiniAuth.current();
-      const unreadIds = items.filter((n) => n.unread).map((n) => n.id);
-      if (s && unreadIds.length) {
-        restPost('rpc/notif_mark_read', { p_token: s.token, p_ids: unreadIds }).catch(() => {});
-      }
+      bellItems = items;
+      renderBellList(items); // بازکردن پنل، چیزی را خوانده‌شده نمی‌کند
     } catch (e) {
       $('#bellList').innerHTML = '<div class="empty" style="padding:16px">دریافت اعلان‌ها ناموفق بود</div>';
     }
   });
-  $('#bellClose').addEventListener('click', () => { $('#bellPanel').hidden = true; });
+  // خوانده‌شدن دستی: فقط با دکمهٔ «خوانده شد»
+  $('#bellList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-markread]');
+    if (!b) return;
+    b.disabled = true; b.textContent = '…';
+    const id = Number(b.dataset.markread);
+    const s = window.VMiniAuth.current();
+    try {
+      if (s) await restPost('rpc/notif_mark_read', { p_token: s.token, p_ids: [id] });
+      const it = bellItems.find((n) => n.id === id);
+      if (it) it.unread = false;
+      renderBellList(bellItems);
+      refreshBell();
+    } catch (err) { b.disabled = false; b.textContent = 'خوانده شد'; }
+  });
+  // پاک‌کردن خوانده‌شده‌ها (پنهان‌سازی سمت دیتابیس، بدون حذف رکورد)
+  $('#bellClear').addEventListener('click', async () => {
+    const btn = $('#bellClear');
+    btn.disabled = true;
+    try {
+      const s = window.VMiniAuth.current();
+      if (s) await restPost('rpc/notif_clear_read', { p_token: s.token });
+      const items = await fetchNotifications();
+      bellItems = items;
+      renderBellList(items);
+      refreshBell();
+    } catch (e) {}
+    btn.disabled = false;
+  });
+  $('#bellClose').addEventListener('click', () => { $('#bellPanel').hidden = true; refreshBell(); });
   document.addEventListener('click', (e) => {
     const p = $('#bellPanel');
-    if (!p.hidden && !e.target.closest('#bellPanel') && !e.target.closest('#bellBtn')) p.hidden = true;
+    if (!p.hidden && !e.target.closest('#bellPanel') && !e.target.closest('#bellBtn')) { p.hidden = true; refreshBell(); }
   });
   refreshBell();
+  // شمارندهٔ تازه بدون بازکردن زنگوله: هر ۳۰ ثانیه و با هر بازگشت به برنامک
+  setInterval(refreshBell, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBell(); });
 
   $('#registerForm').addEventListener('submit', (e) => { e.preventDefault(); submitRegistration(); });
   // شهر و آیدی تماس فقط برای «کسب‌وکار» نشان داده می‌شود
