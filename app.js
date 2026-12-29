@@ -2359,7 +2359,9 @@
         const rows = await rest(`needs?select=id,title,status,category,created_at&creator_user_id=eq.${uid}&order=id.desc&limit=20`);
         const badge = (st) => st === 'open'
           ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">باز</span>'
-          : '<span class="chip" style="background:#F3F4F6;color:#6B7280">بسته</span>';
+          : st === 'expired'
+            ? '<span class="chip" style="background:#FEF2F2;color:#DC2626">منقضی شد</span>'
+            : '<span class="chip" style="background:#F3F4F6;color:#6B7280">بسته</span>';
         $('#myNeedsBox').innerHTML = (rows || []).length
           ? rows.map((n) => `
               <a class="need-card" data-cat="${esc(n.category || 'news')}" href="#need/${n.id}" style="display:block;text-decoration:none;color:inherit">
@@ -2407,7 +2409,14 @@
             ? '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار تأیید</span>'
             : st === 'closed'
               ? '<span class="chip" style="background:#F3F4F6;color:#6B7280">بسته</span>'
-              : '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف‌شده</span>';
+              : st === 'expired'
+                ? '<span class="chip" style="background:#FEF2F2;color:#DC2626">منقضی شد</span>'
+                : '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف‌شده</span>';
+        const daysLeft = (it) => {
+          if (!it.expires_at) return '';
+          const d = Math.ceil((new Date(it.expires_at).getTime() - Date.now()) / 86400000);
+          return d > 0 ? `<div class="myitem-exp">${faDigits(d)} روز تا انقضا</div>` : '<div class="myitem-exp">زمان این آگهی تمام شده است</div>';
+        };
         $('#myItemsBox').innerHTML = (myItemsCache || []).length
           ? myItemsCache.map((it) => `
               <div class="mysub-item myitem" data-ikind="${esc(it.kind)}" data-iid="${esc(it.id)}">
@@ -2416,6 +2425,7 @@
                   <span class="chip" style="background:#F1F5F9;color:#475569">${iKind[it.kind] || ''}</span>
                   ${iBadge(it.status)}
                 </div>
+                ${(it.status === 'approved' || it.status === 'open' || it.status === 'pending') ? daysLeft(it) : ''}
                 ${it.status === 'deleted' ? '' : `
                 <div class="myitem-act">
                   ${it.editable ? `<button type="button" class="myitem-btn" data-iact="edit">ویرایش</button>` : ''}
