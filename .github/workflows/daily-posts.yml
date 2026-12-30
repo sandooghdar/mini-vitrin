@@ -3,12 +3,13 @@ name: پست‌های روزانهٔ مینی ویترین در @vitrinam
 on:
   schedule:
     # ایران از ۱۴۰۱ ساعت تابستانی ندارد (همیشه UTC+3:30)
-    - cron: '30 4 * * *'    # ۰۸:۰۰ تهران — پیشنهاد امروز
-    - cron: '0  7 * * *'    # ۱۰:۳۰ تهران — نیازهای باز امروز
-    - cron: '30 9 * * *'    # ۱۳:۰۰ تهران — کسب‌وکار نیم‌روز
-    - cron: '30 12 * * *'   # ۱۶:۰۰ تهران — تازه‌ها و آمار
-    - cron: '0  15 * * *'   # ۱۸:۳۰ تهران — برترین‌های این هفته
-    - cron: '0  17 * * *'   # ۲۰:۳۰ تهران — دعوت به ثبت
+    # دقیقه‌های نامتقارن (۱۷ و ۴۷) برای گریز از صف شلوغ سرِ ساعت‌های گردِ گیت‌هاب
+    - cron: '17 4 * * *'    # ۰۸:۱۷ تهران — پیشنهاد امروز
+    - cron: '47 6 * * *'    # ۱۰:۱۷ تهران — نیازهای باز امروز
+    - cron: '17 9 * * *'    # ۱۲:۴۷ تهران — کسب‌وکار نیم‌روز
+    - cron: '47 11 * * *'   # ۱۵:۱۷ تهران — تازه‌ها و آمار
+    - cron: '17 14 * * *'   # ۱۷:۴۷ تهران — برترین‌های این هفته
+    - cron: '47 16 * * *'   # ۲۰:۱۷ تهران — دعوت به ثبت
   workflow_dispatch:
     inputs:
       post_type:
@@ -55,15 +56,15 @@ jobs:
             echo "type=${{ github.event.inputs.post_type }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "schedule" ]; then
             case "${{ github.event.schedule }}" in
-              '30 4 * * *')  echo "type=morning" >> "$GITHUB_OUTPUT" ;;
-              '0  7 * * *')  echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
-              '0 7 * * *')   echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
-              '30 9 * * *')  echo "type=noon"    >> "$GITHUB_OUTPUT" ;;
-              '30 12 * * *') echo "type=stats"   >> "$GITHUB_OUTPUT" ;;
-              '0  15 * * *') echo "type=weekly"  >> "$GITHUB_OUTPUT" ;;
-              '0 15 * * *')  echo "type=weekly"  >> "$GITHUB_OUTPUT" ;;
-              '0  17 * * *') echo "type=night"   >> "$GITHUB_OUTPUT" ;;
-              '0 17 * * *')  echo "type=night"   >> "$GITHUB_OUTPUT" ;;
+              '17 4 * * *')  echo "type=morning" >> "$GITHUB_OUTPUT" ;;
+              '47 6 * * *')  echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
+              '47 6 * * *')  echo "type=needs"   >> "$GITHUB_OUTPUT" ;;
+              '17 9 * * *')  echo "type=noon"    >> "$GITHUB_OUTPUT" ;;
+              '47 11 * * *') echo "type=stats"   >> "$GITHUB_OUTPUT" ;;
+              '17 14 * * *') echo "type=weekly"  >> "$GITHUB_OUTPUT" ;;
+              '17 14 * * *') echo "type=weekly"  >> "$GITHUB_OUTPUT" ;;
+              '47 16 * * *') echo "type=night"   >> "$GITHUB_OUTPUT" ;;
+              '47 16 * * *') echo "type=night"   >> "$GITHUB_OUTPUT" ;;
               *) echo "type=morning" >> "$GITHUB_OUTPUT" ;;
             esac
           fi
@@ -78,6 +79,13 @@ jobs:
           ARIANET_ANON_KEY: 'eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZjg3ZmFhNjcxOTUyNGFiMSIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMyMjY0MTgsImlhdCI6MTc5Nzg2NjQxOCwiaXNzIjoiaHR0cHM6Ly95eG10cTNjYWlqaDBmYW84a2ZpdS5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJ5eG10cTNjYWlqaDBmYW84a2ZpdSIsInJvbGUiOiJhbm9uIn0.6wkxMvIONQbHGA0q8PoZzbG5wYr-_hCfDoiCs3NzClNuA8fUFXESAK97sXP2Y_rLby_Q8ltFVn5qJw0xXfE4fQ'
           PYTHONUNBUFFERED: '1'
         run: |
+          # نگهبان شبانه: اگر گیت‌هاب ران را ساعت‌ها عقب انداخت و ساعت تهران
+          # بیرون از بازهٔ ۷ تا ۲۳ بود، پست رد می‌شود (پست نیمه‌شب نمی‌رود)
+          TEHRAN_HOUR=$(TZ='Asia/Tehran' date +%H)
+          if [ "$TEHRAN_HOUR" -lt 7 ] || [ "$TEHRAN_HOUR" -ge 23 ]; then
+            echo "ساعت تهران $TEHRAN_HOUR — بیرون از بازهٔ مجاز ارسال (۷ تا ۲۳)؛ پست رد شد."
+            exit 0
+          fi
           # dispatch با نوع خالی → هر شش پست پشت‌سرهم (برای آزمایش کامل؛ بهتر با dry_run=true)
           if [ -z "$POST_TYPE" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             for t in morning needs noon stats weekly night; do
