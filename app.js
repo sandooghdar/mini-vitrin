@@ -2791,6 +2791,20 @@
       return;
     }
     const linkNorm = 'https://' + link.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+    // لینک چندبخشی (مثل eitaa.com/vitrino_app/bibi_moon): آخرین بخشِ نام‌مانند
+    // به‌عنوان کانال ذخیره می‌شود تا با همان صفحه‌ای که نبض بررسی می‌کند یکی باشد؛
+    // لینک پست (کانال/عدد) و joinchat دست نمی‌خورند.
+    {
+      const path = linkNorm.replace(/^https:\/\/(eitaa\.com|eitaa\.me)\//i, '');
+      if (!/joinchat\//i.test(path)) {
+        const parts = path.split('/').filter(Boolean);
+        if (parts.length > 1) {
+          const last = parts[parts.length - 1];
+          const pick = /^[A-Za-z][A-Za-z0-9_]{3,}$/.test(last) ? last : parts[0];
+          linkNorm = 'https://eitaa.com/' + pick;
+        }
+      }
+    }
     // تبلیغ در کد تأیید: پیش از ثبت خوانده می‌شود تا عکسِ لحظهٔ تولید کد همراه ثبت ذخیره شود
     // و نبض همان متن ذخیره‌شده را در کانال جست‌وجو کند (تعویض تبلیغ، تأییدهای در انتظار را نمی‌شکند)
     try {

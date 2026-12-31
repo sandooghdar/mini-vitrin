@@ -87,15 +87,21 @@ def parse_time(value):
 
 def extract_username(link):
     """آدرس ایتا (https://eitaa.com/username یا @username) → username
-    لینک‌های joinchat (گروه‌های خصوصی) نام کاربری ندارند → None"""
+    لینک‌های joinchat (گروه‌های خصوصی) نام کاربری ندارند → None
+    لینک چندبخشی (مثل eitaa.com/vitrino_app/bibi_moon که کاربر می‌فرستد)
+    → آخرین بخشِ نام‌مانند (نه عددی)؛ لینک پست (کانال/عدد) → بخش اول."""
     if not link:
         return None
     s = str(link).strip()
     if "/joinchat/" in s:
         return None
-    m = re.search(r"eitaa\.com/([A-Za-z0-9_]+)", s)
+    m = re.search(r"eitaa\.com/([A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)*)", s)
     if m:
-        return m.group(1)
+        parts = [p for p in m.group(1).split("/") if p]
+        for p in reversed(parts):
+            if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,}", p):
+                return p
+        return parts[0] if parts else None
     m = re.match(r"^@?([A-Za-z0-9_]{4,})$", s)
     return m.group(1) if m else None
 
