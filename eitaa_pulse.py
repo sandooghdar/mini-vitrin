@@ -171,8 +171,10 @@ def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
       ۱) جملهٔ «{نام} در مینی ویترین ثبت شد»
       ۲) «کد تأیید: {کد}»
       ۳) متن تبلیغِ عکس‌گرفته‌شده هنگام تولید کد (اگر هنگام ثبت تبلیغ فعال بود)
-    اگر تبلیغ در بیو نباشد، تأیید خودکار انجام نمی‌شود و ثبت برای تأیید دستی
-    مدیر می‌ماند."""
+    تطبیق تبلیغ با مرز واژه است (نه زیررشته) تا تغییر آیدی (@arzoonee1 به‌جای
+    @arzoonee) و جاافتادن بخشی از تبلیغ، تأیید را رد کند. ترتیب اجزا هم چک
+    می‌شود: کد تأیید باید بعد از جملهٔ ثبت و تبلیغ بعد از آن بیاید (الگوی
+    متن آمادهٔ کپی)؛ جابه‌جایی جای متن و لینک تبلیغ با کد رد می‌شود."""
     text = norm_page_text(html)
     if not text or not code:
         return False
@@ -184,9 +186,21 @@ def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
         if not any(p in text for p in phrase):
             return False
     if ad_snapshot:
-        if " ".join(strip_md(ad_snapshot).strip().lower().split()) not in text:
+        ad_words = " ".join(strip_md(ad_snapshot).strip().lower().split()).split()
+        if not ad_words or not _words_in_order(ad_words, text):
+            return False
+        # ترتیب: کد تأیید پیش از تبلیغ (الگوی متن آماده: ... کد تأیید: MVT-x | تبلیغ)
+        code_pos = text.find(f"کد تأیید: {str(code).strip().lower()}")
+        ad_start = text.find(ad_words[0], max(code_pos, 0))
+        if code_pos == -1 or ad_start < code_pos:
             return False
     return True
+
+
+def _words_in_order(words, text):
+    """آیا همهٔ واژه‌ها به همین ترتیب و پیوسته (با مرز واژه) در متن هستند؟"""
+    pattern = r"(?<![^\s])" + r"\s+".join(re.escape(w) for w in words) + r"(?![^\s])"
+    return re.search(pattern, text) is not None
 
 
 def process_submissions():
