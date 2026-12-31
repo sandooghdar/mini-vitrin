@@ -9,6 +9,8 @@ on:
   schedule:
     - cron: '*/6 * * * *'   # هر شش دقیقه
   workflow_dispatch:          # اجرای دستی از تب Actions
+  push:
+    branches: [main]          # اجرای فوری با هر پوش (ران پوشی در صف نمی‌ماند)
 
 permissions:
   contents: read
