@@ -159,6 +159,12 @@ def norm_page_text(html: str) -> str:
     return " ".join(t.split())
 
 
+def strip_md(s: str) -> str:
+    """حذف ستاره‌های مارک‌داون (**پررنگ**) از متن تبلیغ؛ متن کپی‌شدهٔ کاربر
+    ستاره ندارد پس تطبیق هم باید بدون ستاره باشد."""
+    return re.sub(r"\*+", "", str(s))
+
+
 def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
     """بررسی تأیید مالکیت با ضدتقلب: فقط کد کافی نیست. هر سه جزء باید در
     صفحهٔ وب کانال (بیوگرافی یا پست‌ها) دیده شود:
@@ -178,7 +184,7 @@ def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
         if not any(p in text for p in phrase):
             return False
     if ad_snapshot:
-        if " ".join(str(ad_snapshot).strip().lower().split()) not in text:
+        if " ".join(strip_md(ad_snapshot).strip().lower().split()) not in text:
             return False
     return True
 
@@ -209,8 +215,10 @@ def process_submissions():
             f"{ARIANET_URL}/verify_ads?select=text,link&status=eq.active&limit=1",
         ).json()
         if vads:
-            active_ad = (vads[0].get("text") or "") + (
-                " " + vads[0]["link"] if vads[0].get("link") else ""
+            active_ad = strip_md(
+                (vads[0].get("text") or "") + (
+                    " " + vads[0]["link"] if vads[0].get("link") else ""
+                )
             )
             active_ad = active_ad.strip() or None
     except Exception:
