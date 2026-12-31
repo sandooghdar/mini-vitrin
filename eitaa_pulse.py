@@ -208,16 +208,15 @@ def _words_in_order(words, text):
 
 
 def process_submissions():
-    """تأیید خودکار ثبت‌های در انتظار با کد مالکیت: برای هر ثبت pending که
-    verify_code دارد، صفحهٔ کانال واکشی می‌شود؛ اگر کد در بیو/پست‌ها بود،
-    کانال ساخته می‌شود (و برای کسب‌وکار ردیف businesses) و ثبت approved می‌شود.
-    اگر کد نبود، ثبت دست‌نخورده می‌ماند تا مدیر دستی تأیید کند."""
-    url = (
-        f"{ARIANET_URL}/channel_submissions?select=id,name,kind,category,link,"
-        "description,verify_code,ad_snapshot&status=eq.pending&verify_code=not.is.null&order=id.asc&limit=50"
-    )
+    """تأیید خودکار ثبت‌های در انتظار با کد مالکیت: ثبت‌ها از RPC امن
+    pulse_pending_submissions خوانده می‌شود (جدول channel_submissions سیاست
+    anon ندارد و مستقیم خواندنی نیست)؛ اگر کد در بیو/پست‌های صفحهٔ کانال بود،
+    RPC امن pulse_approve_submission کانال/کسب‌وکار را می‌سازد و ثبت را
+    approved می‌کند. اگر کد نبود، ثبت دست‌نخورده می‌ماند تا مدیر دستی تأیید کند."""
     try:
-        subs = request_with_retry("GET", url).json()
+        subs = request_with_retry(
+            "POST", f"{ARIANET_URL}/rpc/pulse_pending_submissions", json={}
+        ).json()
     except Exception as e:
         print(f"⚠ خواندن ثبت‌های در انتظار ناموفق: {e}", flush=True)
         return
@@ -225,69 +224,48 @@ def process_submissions():
         print("ثبت در انتظاری با کد تأیید نیست", flush=True)
         return
     print(f"تعداد ثبت‌های در انتظار با کد تأیید: {len(subs)}", flush=True)
-    # تبلیغ فعال فعلی: فقط برای ثبت‌های قدیمیِ بدون عکس تبلیغ (fallback)
-    active_ad = None
-    try:
-        vads = request_with_retry(
-            "GET",
-            f"{ARIANET_URL}/verify_ads?select=text,link&status=eq.active&limit=1",
-        ).json()
-        if vads:
-            active_ad = strip_md(
-                (vads[0].get("text") or "") + (
-                    " " + vads[0]["link"] if vads[0].get("link") else ""
-                )
-            )
-            active_ad = active_ad.strip() or None
-    except Exception:
-        active_ad = None
+    results = []
     for sb in subs:
         code = sb.get("verify_code")
-        eff_ad = sb.get("ad_snapshot") or active_ad
+        eff_ad = strip_md(sb.get("eff_ad")) if sb.get("eff_ad") else None
         link = sb.get("link", "")
         username = extract_username(link)
         jhash = extract_joinchat_hash(link)
         page_html = None
+        fetched = False
         try:
             if jhash:
                 page_html = fetch_page_html(f"joinchat/{jhash}")
             elif username:
                 page_html = fetch_page_html(username)
+            fetched = bool(page_html)
         except Exception as e:
             print(f"   ⚠ واکشی صفحه برای ثبت {sb['id']} ناموفق: {e}", flush=True)
-        if page_html and check_ownership_code(page_html, code, sb.get("name"), eff_ad):
-            # ۱) ساخت کانال (بدون تکرار)  ۲) کسب‌وکار → جدول businesses هم
-            dup = request_with_retry(
-                "GET",
-                f"{ARIANET_URL}/channels?select=id&link=eq.{quote(str(link), safe='')}&limit=1",
-            ).json()
-            if not dup:
-                request_with_retry("POST", f"{ARIANET_URL}/channels", json={
-                    "name": sb.get("name"), "kind": sb.get("kind") or "channel",
-                    "category": sb.get("category") or "local", "link": link,
-                    "description": sb.get("description"),
-                    "avatar_char": str(sb.get("name") or "ک")[:1],
-                    "status": "approved",
-                })
-            if (sb.get("kind") == "business"):
-                bdup = request_with_retry(
-                    "GET",
-                    f"{ARIANET_URL}/businesses?select=id&link=eq.{quote(str(link), safe='')}&limit=1",
-                ).json()
-                if not bdup:
-                    request_with_retry("POST", f"{ARIANET_URL}/businesses", json={
-                        "name": sb.get("name"), "text": sb.get("description") or "",
-                        "icon": "store", "link": link,
-                        "category": sb.get("category"), "status": "approved",
-                    })
-            request_with_retry(
-                "PATCH",
-                f"{ARIANET_URL}/channel_submissions?id=eq.{sb['id']}",
-                json={"status": "approved", "reviewed_at": datetime.now(timezone.utc).isoformat()},
-            )
-            print(f"   ✅ ثبت «{sb.get('name')}» خودکار تأیید شد (کد در کانال پیدا شد)", flush=True)
+        matched = bool(page_html and check_ownership_code(page_html, code, sb.get("name"), eff_ad))
+        results.append({
+            "id": sb["id"], "user": username or (f"joinchat:{jhash}" if jhash else None),
+            "fetched": fetched, "matched": matched,
+        })
+        if matched:
+            try:
+                request_with_retry(
+                    "POST", f"{ARIANET_URL}/rpc/pulse_approve_submission",
+                    json={"p_id": sb["id"]},
+                )
+                print(f"   ✅ ثبت «{sb.get('name')}» خودکار تأیید شد (کد در کانال پیدا شد)", flush=True)
+            except Exception as e:
+                print(f"   ⚠ تأیید ثبت {sb['id']} ناموفق: {e}", flush=True)
         else:
             print(f"   ⏳ ثبت «{sb.get('name')}»: متن کامل کد تأیید (کد + تبلیغ) هنوز در کانال دیده نشده", flush=True)
+    try:
+        request_with_retry(
+            "POST", f"{ARIANET_URL}/rpc/pulse_heartbeat",
+            json={"p_note": {"subs": results,
+                             "pending": len(subs),
+                             "at": datetime.now(timezone.utc).isoformat()}},
+        )
+    except Exception as e:
+        print(f"⚠ ضربان نبض ارسال نشد: {e}", flush=True)
 
 
 def fetch_page_html(username):
