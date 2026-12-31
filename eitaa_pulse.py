@@ -152,17 +152,19 @@ def patch_channel(channel_id, payload):
 
 def norm_page_text(html: str) -> str:
     """نرمال‌سازی متن صفحه برای جست‌وجو: ارقام فارسی به لاتین، حروف کوچک،
-    فاصله‌های تکراری به یکی (تا بیوی ایتا با هر فاصله/خط تطبیق شود)."""
+    نویسهٔ | (جداکنندهٔ ساختار تبلیغ) مثل فاصله، فاصله‌های تکراری به یکی
+    (تا بیو و پست ایتا با هر چینش تطبیق شوند)."""
     if not html:
         return ""
-    t = str(html).translate(FA_DIGITS).lower()
+    t = str(html).translate(FA_DIGITS).lower().replace("|", " ")
     return " ".join(t.split())
 
 
 def strip_md(s: str) -> str:
-    """حذف ستاره‌های مارک‌داون (**پررنگ**) از متن تبلیغ؛ متن کپی‌شدهٔ کاربر
-    ستاره ندارد پس تطبیق هم باید بدون ستاره باشد."""
-    return re.sub(r"\*+", "", str(s))
+    """پاک‌سازی متن تبلیغ برای تطبیق: حذف ستاره/زیرخط مارک‌داون و تبدیل
+    نویسهٔ | (جداکنندهٔ ساختار) به فاصله؛ متن کپی‌شدهٔ کاربر ستاره ندارد و
+    پست ایتا با هر جداکننده‌ای باید قابل تطبیق باشد."""
+    return re.sub(r"\*+", "", str(s)).replace("|", " ")
 
 
 def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
@@ -172,9 +174,10 @@ def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
       ۲) «کد تأیید: {کد}»
       ۳) متن تبلیغِ عکس‌گرفته‌شده هنگام تولید کد (اگر هنگام ثبت تبلیغ فعال بود)
     تطبیق تبلیغ با مرز واژه است (نه زیررشته) تا تغییر آیدی (@arzoonee1 به‌جای
-    @arzoonee) و جاافتادن بخشی از تبلیغ، تأیید را رد کند. ترتیب اجزا هم چک
-    می‌شود: کد تأیید باید بعد از جملهٔ ثبت و تبلیغ بعد از آن بیاید (الگوی
-    متن آمادهٔ کپی)؛ جابه‌جایی جای متن و لینک تبلیغ با کد رد می‌شود."""
+    @arzoonee) و جاافتادن بخشی از تبلیغ، تأیید را رد کند. تبلیغ به‌صورت پستِ
+    جدا در کانال ارسال می‌شود (نه بیو)، پس ترتیب کد و تبلیغ در HTML صفحه چک
+    نمی‌شود؛ ترتیب درون خود تبلیغ (متن سپس آیدی/لینک) با تطبیق مرتب واژه‌ها
+    رعایت می‌شود."""
     text = norm_page_text(html)
     if not text or not code:
         return False
@@ -188,11 +191,6 @@ def check_ownership_code(html: str, code, name=None, ad_snapshot=None) -> bool:
     if ad_snapshot:
         ad_words = " ".join(strip_md(ad_snapshot).strip().lower().split()).split()
         if not ad_words or not _words_in_order(ad_words, text):
-            return False
-        # ترتیب: کد تأیید پیش از تبلیغ (الگوی متن آماده: ... کد تأیید: MVT-x | تبلیغ)
-        code_pos = text.find(f"کد تأیید: {str(code).strip().lower()}")
-        ad_start = text.find(ad_words[0], max(code_pos, 0))
-        if code_pos == -1 or ad_start < code_pos:
             return False
     return True
 

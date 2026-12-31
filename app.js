@@ -1994,8 +1994,8 @@
     }
     let html = `<div class="mysub-item">
       <div class="mysub-row"><b>تبلیغ تازه در کد تأیید مالکیت</b></div>
-      <div class="verify-text" style="margin:6px 0">این متن به انتهای «کد تأیید شما» اضافه می‌شود؛ مثال: کد تأیید شما: MVT-12345 | دنیای ارزونی @Arzoonee. ثبت تبلیغ تازه، تبلیغ فعال قبلی را پایان می‌دهد.</div>
-      <input id="vadText" class="vad-input" placeholder="متن تبلیغ (تا ۸۰ نویسه، مثل: دنیای ارزونی)" maxlength="80" />
+      <div class="verify-text" style="margin:6px 0">ساختار نهایی: کاربر متن بیو (نام + کد) را در بیو می‌گذارد و «متن تبلیغ | لینک» را به‌صورت پست در کانال ارسال می‌کند. مثال پست تبلیغ: دنیای ارزونی | @Arzoonee. ثبت تبلیغ تازه، تبلیغ فعال قبلی را پایان می‌دهد.</div>
+      <input id="vadText" class="vad-input" placeholder="متن تبلیغ (تک‌خطی، ۲ تا ۶۰ نویسه، مثل: دنیای ارزونی)" maxlength="60" />
       <input id="vadLink" class="vad-input" placeholder="لینک یا آیدی ایتا (مثل @Arzoonee — اختیاری)" maxlength="120" dir="ltr" />
       <div class="admin-act-row">
         <button class="admin-act ok" data-vadact="save" type="button">ثبت و فعال‌سازی</button>
@@ -2032,11 +2032,13 @@
     btn.disabled = true;
     try {
       if (act === 'save') {
-        const t = ($('#vadText').value || '').trim();
+        // ساختار نهایی: تک‌خطی، بدون مارک‌داون، بدون | (جداکنندهٔ لینک)
+        const t = ($('#vadText').value || '').replace(/[\*_\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
         const l = ($('#vadLink').value || '').trim();
-        if (t.length < 2) { toast('متن تبلیغ را بنویس'); btn.disabled = false; return; }
+        if (t.length < 2 || t.length > 60) { toast('متن تبلیغ باید ۲ تا ۶۰ نویسه باشد'); btn.disabled = false; return; }
+        if (t.includes('|')) { toast('متن تبلیغ نباید نویسهٔ | داشته باشد'); btn.disabled = false; return; }
         const d = await restPost('rpc/admin_verify_ad_save', { p_token: s.token, p_text: t, p_link: l || null });
-        if (d && d.ok === false) { toast(d.reason === 'text' ? 'متن باید ۲ تا ۸۰ نویسه باشد' : d.reason === 'link' ? 'لینک باید آدرس https یا آیدی ایتا باشد' : 'ثبت ناموفق بود'); btn.disabled = false; return; }
+        if (d && d.ok === false) { toast(d.reason === 'text' ? 'متن باید ۲ تا ۶۰ نویسه باشد' : d.reason === 'pipe' ? 'متن نباید نویسهٔ | داشته باشد' : d.reason === 'link' ? 'لینک باید آدرس https یا آیدی ایتا باشد' : 'ثبت ناموفق بود'); btn.disabled = false; return; }
         toast('تبلیغ ثبت شد و فعال شد');
         await loadAdmVad(true);
       } else if (act === 'activate') {
@@ -2052,11 +2054,13 @@
       } else if (act === 'edit') {
         const r = admVad.rows.find((x) => x.id === id);
         if (!r) { btn.disabled = false; return; }
-        const t = prompt('متن تازه:', r.text || '');
+        const t = prompt('متن تازه (تک‌خطی، ۲ تا ۶۰ نویسه، بدون |):', r.text || '');
         if (t === null) { btn.disabled = false; return; }
+        const tClean = t.replace(/[\*_\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (tClean.length < 2 || tClean.length > 60 || tClean.includes('|')) { toast('متن باید ۲ تا ۶۰ نویسه و بدون | باشد'); btn.disabled = false; return; }
         const l = prompt('لینک/آیدی تازه (خالی = بدون لینک):', r.link || '');
         if (l === null) { btn.disabled = false; return; }
-        const d = await restPost('rpc/admin_verify_ad_edit', { p_token: s.token, p_id: id, p_text: t.trim(), p_link: l.trim() || null });
+        const d = await restPost('rpc/admin_verify_ad_edit', { p_token: s.token, p_id: id, p_text: tClean, p_link: l.trim() || null });
         if (d && d.ok === false) { toast('ویرایش ناموفق بود'); btn.disabled = false; return; }
         toast('ویرایش شد');
         await loadAdmVad(true);
@@ -2250,9 +2254,13 @@
     $('#mySubsBox').addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-mycopy]');
       if (!btn) return;
-      const r = (mySubsCache || []).find((x) => String(x.id) === btn.dataset.mycopy);
+      const [kind, idStr] = String(btn.dataset.mycopy).split(':');
+      const r = (mySubsCache || []).find((x) => String(x.id) === idStr);
       if (!r || !r.verify_code) return;
-      const paste = verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText);
+      const paste = kind === 'ad'
+        ? (r.ad_snapshot != null ? r.ad_snapshot : state.adText) || ''
+        : bioPaste(r.name, r.verify_code);
+      if (!paste) return;
       const done = () => toast('متن کپی شد');
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(paste).then(done).catch(() => fallbackCopy(paste, done));
@@ -2566,6 +2574,8 @@
               ? '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف شد</span>'
               : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
         const myPaste = (r) => verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText);
+        const myBio = (r) => bioPaste(r.name, r.verify_code);
+        const myAd = (r) => (r.ad_snapshot != null ? r.ad_snapshot : state.adText);
         $('#mySubsBox').innerHTML = (subs || []).length
           ? subs.map((r) => `
               <div class="mysub-item">
@@ -2573,9 +2583,14 @@
                   <b>${esc(r.name)}</b>${stBadge(r.status)}
                 </div>
                 ${r.status === 'pending' && r.verify_code ? `
-                  <div class="verify-text" style="margin:8px 0 6px">${esc(myPaste(r))}</div>
-                  <button type="button" class="btn-primary" data-mycopy="${esc(r.id)}" style="padding:8px 16px;font-size:13px;margin-bottom:6px">کپی متن تأیید</button>
-                  <div class="verify-help">این متن را کامل (شامل تبلیغ) در کانال یا گروه خود بگذارید؛ فقط کد تأیید کافی نیست و تأیید نمی‌شود. متن و ترتیب آن را تغییر ندهید. تا ۴۸ ساعت پاک نکنید تا خودکار تأیید شود</div>` : ''}
+                  <div class="verify-label" style="font-size:12px;color:var(--ink-soft,#6B7280);margin:8px 0 4px">متن بیو کانال یا گروه:</div>
+                  <div class="verify-text" style="margin:0 0 6px">${esc(myBio(r))}</div>
+                  <button type="button" class="btn-primary" data-mycopy="bio:${esc(r.id)}" style="padding:8px 16px;font-size:13px;margin-bottom:6px">کپی متن بیو</button>
+                  ${myAd(r) ? `
+                    <div class="verify-label" style="font-size:12px;color:var(--ink-soft,#6B7280);margin:10px 0 4px">پست تبلیغ (در کانال ارسال شود):</div>
+                    <div class="verify-text" style="margin:0 0 6px">${esc(myAd(r))}</div>
+                    <button type="button" class="btn-primary" data-mycopy="ad:${esc(r.id)}" style="padding:8px 16px;font-size:13px;margin-bottom:6px">کپی پست تبلیغ</button>` : ''}
+                  <div class="verify-help">متن بیو در بیو کانال بماند و پست تبلیغ در کانال ارسال شود؛ فقط کد تأیید کافی نیست و تأیید نمی‌شود. متن و ترتیب آن را تغییر ندهید. هر دو تا ۴۸ ساعت پاک نشوند تا خودکار تأیید شود</div>` : ''}
               </div>`).join('')
           : '<div class="empty">هنوز کانال، گروه یا کسب‌وکاری ثبت نکرده‌ای</div>';
       } catch (e) {
@@ -2783,7 +2798,7 @@
     try {
       const ads = await rest('verify_ads?select=text,link&status=eq.active&limit=1');
       const a = (ads && ads[0]) || null;
-      state.adText = a ? a.text + (a.link ? ' ' + a.link : '') : null;
+      state.adText = a ? a.text + (a.link ? ' | ' + a.link : '') : null;
     } catch { state.adText = null; }
     const btn = $('#registerForm button[type=submit]');
     btn.disabled = true;
@@ -2836,22 +2851,37 @@
     return `✅ ${name} در مینی ویترین ثبت شد | کد تأیید: ${code}${tail}`;
   }
 
+  // متن بیو: فقط نام + کد (تبلیغ در بیو نمی‌رود)
+  function bioPaste(name, code) {
+    return `✅ ${name} در مینی ویترین ثبت شد | کد تأیید: ${code}`;
+  }
+
   function showVerifyCard(name, code, adText) {
-    const paste = verifyPaste(name, code, adText);
+    const bio = bioPaste(name, code);
     const box = $('#regSuccess');
     box.innerHTML = `
       <div class="verify-card">
         <div class="verify-title">ثبت شد؛ یک قدم مانده</div>
-        <p class="verify-help">این متن را در کانال یا گروه خود بگذارید. با اجرای بعدی نبض، کد در کانال یا گروه پیدا می‌شود و ثبت شما <b>به‌صورت خودکار تأیید</b> می‌شود. اگر کد را نگذارید، تأیید دستی مدیر انجام می‌شود و تیک سبز در کارت کانال یا گروه شما نمایش داده نخواهد شد.</p>
-        <p class="verify-help"><b>توجه:</b> باید <b>کل متن بالا</b> در کانال یا گروه قرار گیرد؛ اگر فقط کد تأیید (مثل MVT-12345) را بگذارید، نبض تأیید نمی‌کند. کد تأیید تا ۴۸ ساعت به هیچ عنوان پاک نشود.</p>
-        <div class="verify-text" id="verifyText">${esc(paste)}</div>
-        <button type="button" class="btn-primary" id="copyVerify">کپی متن</button>
-        <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b>${adText ? ' | ' + esc(adText) : ''}</div>
+        <p class="verify-help">دو کار کوچک: <b>۱)</b> متن زیر را در <b>بیو (توضیح) کانال یا گروه</b> بگذارید. <b>۲)</b> متن تبلیغ را به‌صورت <b>پست در کانال</b> ارسال کنید (تبلیغ در بیو نمی‌رود). با اجرای بعدی نبض، هر دو در کانال بررسی می‌شود و ثبت شما <b>به‌صورت خودکار تأیید</b> می‌شود.</p>
+        <p class="verify-help"><b>توجه:</b> اگر فقط کد تأیید را بگذارید یا تبلیغ را نفرستید، نبض تأیید نمی‌کند. هر دو تا ۴۸ ساعت به هیچ عنوان پاک نشوند.</p>
+        <div class="verify-label" style="font-size:12px;color:var(--ink-soft,#6B7280);margin:10px 0 4px">متن بیو کانال یا گروه:</div>
+        <div class="verify-text" id="verifyText">${esc(bio)}</div>
+        <button type="button" class="btn-primary" id="copyVerify">کپی متن بیو</button>
+        ${adText ? `
+          <div class="verify-label" style="font-size:12px;color:var(--ink-soft,#6B7280);margin:14px 0 4px">پست تبلیغ (در کانال ارسال شود):</div>
+          <div class="verify-text" id="verifyAdText">${esc(adText)}</div>
+          <button type="button" class="btn-primary" id="copyVerifyAd" style="margin-top:6px">کپی پست تبلیغ</button>` : ''}
+        <div class="verify-code">کد تأیید شما: <b>${esc(code)}</b></div>
       </div>`;
     box.hidden = false;
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     $('#copyVerify').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(paste); toast('متن کپی شد'); }
+      try { await navigator.clipboard.writeText(bio); toast('متن کپی شد'); }
+      catch { toast('کپی نشد؛ متن را دستی انتخاب کنید'); }
+    });
+    const adBtn = $('#copyVerifyAd');
+    if (adBtn) adBtn.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(adText); toast('متن کپی شد'); }
       catch { toast('کپی نشد؛ متن را دستی انتخاب کنید'); }
     });
   }

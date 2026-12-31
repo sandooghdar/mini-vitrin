@@ -366,7 +366,7 @@
   function vAdFormHtml() {
     return `<div class="card">
       <div class="name">تبلیغ در کد تأیید مالکیت</div>
-      <div class="meta">این متن به‌صورت خودکار به انتهای «کد تأیید شما» اضافه می‌شود؛ مثال خروجی: کد تأیید شما: MVT-12345 | دنیای ارزونی @Arzoonee. متن کوتاه (تا ۸۰ نویسه) و لینک یا آیدی ایتا. ثبت تبلیغ تازه، تبلیغ فعال قبلی را پایان می‌دهد.</div>
+      <div class="meta">ساختار نهایی: کاربر متن بیو (نام + کد) را در بیو کانال می‌گذارد و «متن تبلیغ | لینک» را به‌صورت پست در کانال ارسال می‌کند؛ نبض هر دو را در صفحهٔ کانال بررسی می‌کند. مثال پست تبلیغ: دنیای ارزونی | @Arzoonee. متن تک‌خطی (۲ تا ۶۰ نویسه)، بدون نویسهٔ | و بدون مارک‌داون (ستاره/زیرخط خودکار پاک می‌شود). ثبت تبلیغ تازه، تبلیغ فعال قبلی را پایان می‌دهد.</div>
       <div class="ad-grid">
         <input id="vAdText" placeholder="متن تبلیغ (مثل: دنیای ارزونی)" />
         <input id="vAdLink" placeholder="لینک یا آیدی ایتا (مثل @Arzoonee — اختیاری)" />
@@ -740,13 +740,16 @@
       } catch (err) { errBox(err.message); xAddBtn.disabled = false; }
       return;
     }
-    // ── ثبت تبلیغ در کد تأیید مالکیت ──
+    // ── ثبت تبلیغ در کد تأیید مالکیت (ساختار نهایی: تک‌خطی، بدون مارک‌داون، بدون |) ──
     const vAddBtn = e.target.closest('#vAdAddBtn');
     if (vAddBtn) {
       vAddBtn.disabled = true;
       try {
+        const rawText = $('#vAdText').value.replace(/[\*_\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (rawText.length < 2 || rawText.length > 60) throw new Error('متن تبلیغ باید ۲ تا ۶۰ نویسه باشد');
+        if (rawText.includes('|')) throw new Error('متن تبلیغ نباید نویسهٔ | داشته باشد (جداکننده است)');
         const d = await api('addVerifyAd', {
-          text: $('#vAdText').value.trim(),
+          text: rawText,
           link: $('#vAdLink').value.trim() || null,
         });
         toast('تبلیغ ثبت شد و فعال شد');
