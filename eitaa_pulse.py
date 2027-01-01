@@ -3,8 +3,8 @@
 
 هم‌تراز با eitaa_pulse.py پروژهٔ اصلی (vitrin) — برای هر کانال:
   member_count (اعضای واقعی)، last_post_at (زمان آخرین پست)،
-  name و description (نام و بیوگرافی واقعی)، eitaa_verified (تیک ایتا)،
-  avatar_url (لوگوی واقعی).
+  name و description (نام و بیوگرافی واقعی)، avatar_url (لوگوی واقعی).
+  eitaa_verified (تیک تأیید مالکیت مینی ویترین) هرگز از نبض نوشته نمی‌شود.
 منابع: Eitaa.get_info + HTML صفحهٔ وب کانال (fallback و زمان آخرین پست).
 
 ستون‌های نوشتنی با کلید عمومی در مایگریشن rls_write_policies مجاز شده‌اند."""
@@ -587,12 +587,11 @@ def main():
                     print(f"   ⚠ خطا در استخراج زمان آخرین پست برای {username}: {e}", flush=True)
             last_post_at = latest_time.isoformat() if latest_time else None
 
-            # ۳) مشخصات کامل از get_info: اعضا، نام، بیوگرافی، تیک ایتا
+            # ۳) مشخصات کامل از get_info: اعضا، نام، بیوگرافی
             member_count = to_int(ch.get("member_count")) or 0
             info = None
             info_name = None
             info_desc = None
-            info_verified = None
             for attempt in (1, 2):
                 try:
                     info = Eitaa.get_info(username)
@@ -610,7 +609,6 @@ def main():
                         info_desc = raw_desc or None
                         if info_desc == GENERIC_DESC:
                             info_desc = None
-                        info_verified = bool(info.get("is_verified"))
                         break
                     else:
                         print(f"   ℹ get_info @{username} خروجی غیرمنتظره: {str(info)[:200]}", flush=True)
@@ -662,8 +660,9 @@ def main():
                 payload["name"] = info_name
             if info_desc:
                 payload["description"] = info_desc
-            if info_verified is not None:
-                payload["eitaa_verified"] = info_verified
+            # eitaa_verified دیگر از نبض نوشته نمی‌شود: این ستون تیکِ «تأیید مالکیت
+            # مینی ویترین» است و فقط با تأیید ثبت (کد مالکیت) یا مدیر ست می‌شود؛
+            # نوشتن تیکِ صفحهٔ ایتا اینجا تیک مالکیت را پاک می‌کرد.
             if avatar_url:
                 payload["avatar_url"] = avatar_url
 

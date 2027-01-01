@@ -1687,6 +1687,7 @@
             <div class="mysub-row">
               <b>${esc(r.name)}</b>
               <span class="chip" style="background:#FFFBEB;color:#B45309">${r.kind === 'business' ? 'کسب‌وکار' : r.kind === 'group' ? 'گروه' : 'کانال'}</span>
+              ${r.ownership_verified ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">مالکیت تأیید شده</span>' : ''}
             </div>
             <div class="verify-text" style="margin:6px 0 4px" dir="auto">${esc(r.link)}${r.city ? ' · ' + esc(r.city) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}</div>
             <div class="admin-act-row">
@@ -2568,21 +2569,29 @@
       try {
         const subs = await restPost('rpc/my_submissions', { p_token: s.token });
         mySubsCache = subs || [];
-        const stBadge = (st) => st === 'approved'
+        const stBadge = (r) => r.status === 'approved'
           ? '<span class="chip" style="background:#ECFDF5;color:#16A34A">تأیید مالکیت شد</span>'
-          : st === 'rejected'
+          : r.status === 'rejected'
             ? '<span class="chip" style="background:#FEF2F2;color:#DC2626">رد شد</span>'
-            : st === 'deleted'
+            : r.status === 'deleted'
               ? '<span class="chip" style="background:#F3F4F6;color:#6B7280">حذف شد</span>'
-              : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
+              : r.ownership_verified
+                ? '<span class="chip" style="background:#EFF6FF;color:#2563EB">تأیید مالکیت شد؛ در انتظار مدیر</span>'
+                : !r.verify_code
+                  ? '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار تأیید مدیر</span>'
+                  : '<span class="chip" style="background:#FFFBEB;color:#B45309">در انتظار</span>';
         const myPaste = (r) => verifyPaste(r.name, r.verify_code, r.ad_snapshot != null ? r.ad_snapshot : state.adText);
         $('#mySubsBox').innerHTML = (subs || []).length
           ? subs.map((r) => `
               <div class="mysub-item">
                 <div class="mysub-row">
-                  <b>${esc(r.name)}</b>${stBadge(r.status)}
+                  <b>${esc(r.name)}</b>${stBadge(r)}
                 </div>
-                ${r.status === 'pending' && r.verify_code ? `
+                ${r.status === 'pending' && !r.verify_code ? `
+                  <div class="verify-help" style="margin:8px 0 4px">این لینک قبلاً در مینی ویترین تأیید مالکیت شده؛ کد تأیید لازم نیست و ثبت شما در صف تأیید مدیر است.</div>` : ''}
+                ${r.status === 'pending' && r.verify_code && r.ownership_verified ? `
+                  <div class="verify-help" style="margin:8px 0 4px">مالکیت کانال تأیید شد؛ ثبت شما الان در صف تأیید مدیر است و پس از بررسی در ویترین می‌آید.</div>` : ''}
+                ${r.status === 'pending' && r.verify_code && !r.ownership_verified ? `
                   <div class="verify-text" style="margin:8px 0 6px">${esc(myPaste(r))}</div>
                   <div class="admin-act-row" style="margin-bottom:6px">
                     <button type="button" class="btn-primary" data-mycopy="copy:${esc(r.id)}" style="padding:8px 16px;font-size:13px">کپی متن</button>
@@ -2805,18 +2814,28 @@
         }
       }
     }
+    // تأیید مالکیت برای هر لینک فقط یک‌بار: اگر این لینک قبلاً (برای کانال یا
+    // کسب‌وکار) تأیید مالکیت شده، کد تأیید لازم نیست و ثبت مستقیم به صف تأیید مدیر می‌رود
+    let linkVerified = false;
+    try {
+      const v = await restPost('rpc/link_ownership_verified', { p_link: linkNorm });
+      linkVerified = v === true;
+    } catch { linkVerified = false; }
     // تبلیغ در کد تأیید: پیش از ثبت خوانده می‌شود تا عکسِ لحظهٔ تولید کد همراه ثبت ذخیره شود
     // و نبض همان متن ذخیره‌شده را در کانال جست‌وجو کند (تعویض تبلیغ، تأییدهای در انتظار را نمی‌شکند)
-    try {
-      const ads = await rest('verify_ads?select=text,link&status=eq.active&limit=1');
-      const a = (ads && ads[0]) || null;
-      state.adText = a ? a.text + (a.link ? ' | ' + a.link : '') : null;
-    } catch { state.adText = null; }
+    if (!linkVerified) {
+      try {
+        const ads = await rest('verify_ads?select=text,link&status=eq.active&limit=1');
+        const a = (ads && ads[0]) || null;
+        state.adText = a ? a.text + (a.link ? ' | ' + a.link : '') : null;
+      } catch { state.adText = null; }
+    }
     const btn = $('#registerForm button[type=submit]');
     btn.disabled = true;
     try {
-      const verifyCode = generateVerifyCode();
-      const row = { name, kind, category, link: linkNorm, description, verify_code: verifyCode };
+      const verifyCode = linkVerified ? null : generateVerifyCode();
+      const row = { name, kind, category, link: linkNorm, description };
+      if (!linkVerified) row.verify_code = verifyCode;
       if (kind === 'business' && city) row.city = city; // فیلد استان/شهر (پایلوت اصفهان/کاشان)
       if (kind === 'business' && contact) row.contact = contact; // آیدی تماس (بعد از کلیک روی کارت دیده می‌شود)
       // عکس آپلودشده: اول فشرده‌سازی شده، اینجا به Storage می‌رود؛ خطایش ثبت را نمی‌بندد
@@ -2833,7 +2852,7 @@
         } catch { toast('عکس آپلود نشد؛ بدون عکس ثبت شد'); }
       }
       if (s && s.user && s.user.id) row.creator_user_id = s.user.id; // برای «ثبت‌های من»
-      if (state.adText) row.ad_snapshot = state.adText; // عکس تبلیغ برای بررسی ضدتقلب نبض
+      if (!linkVerified && state.adText) row.ad_snapshot = state.adText; // عکس تبلیغ برای بررسی ضدتقلب نبض
       const res = await fetch(`${CFG.API_URL}/channel_submissions`, {
         method: 'POST',
         // return=minimal: جدول ثبت‌ها سیاست SELECT برای anon ندارد و خواندنِ
@@ -2845,7 +2864,8 @@
       if (res.status === 201) {
         $('#registerForm').reset();
         if (typeof resetRegPhoto === 'function') resetRegPhoto();
-        showVerifyCard(name, verifyCode, state.adText);
+        if (linkVerified) showPendingAdminCard(name, kind);
+        else showVerifyCard(name, verifyCode, state.adText);
       } else {
         toast('ثبت ناموفق بود (کد ' + res.status + ')');
       }
@@ -2861,6 +2881,20 @@
   function verifyPaste(name, code, adText) {
     const tail = adText ? ` | ${adText}` : '';
     return `✅ ${name} در مینی ویترین ثبت شد | کد تأیید: ${code}${tail}`;
+  }
+
+  // کارت موفقیت مسیر صف مدیر: لینک قبلاً تأیید مالکیت شده؛ کد تأیید لازم نیست
+  function showPendingAdminCard(name, kind) {
+    const what = kind === 'business' ? 'کسب‌وکار' : kind === 'group' ? 'گروه' : 'کانال';
+    const box = $('#regSuccess');
+    box.innerHTML = `
+      <div class="verify-card">
+        <div class="verify-title">${esc(what)} ثبت شد</div>
+        <p class="verify-help">لینک این ${esc(what)} قبلاً در مینی ویترین تأیید مالکیت شده، پس این‌بار <b>کد تأیید لازم نیست</b> و چیزی در کانال نباید پست شود. ثبت شما الان در <b>صف تأیید مدیر</b> است و پس از بررسی، در ویترین نمایش داده می‌شود.</p>
+        <div class="verify-help" style="margin-top:6px">نتیجهٔ بررسی در «ثبت‌های من» همین بخش اعلام می‌شود.</div>
+      </div>`;
+    box.hidden = false;
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function showVerifyCard(name, code, adText) {
