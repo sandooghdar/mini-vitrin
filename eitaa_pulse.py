@@ -442,209 +442,216 @@ def extract_avatar_url(html):
 
 
 def main():
-    channels = get_channels()
-    print(f"تعداد کانال‌ها برای بررسی نبض: {len(channels)}", flush=True)
-    updated = 0
+    # مسیر حیاتی اول: تأیید خودکار ثبت‌ها. اتصال گیت‌هاب به سرور ایران نوسان دارد؛
+    # اگر بخش کانال‌ها هرگز نباید مانع بررسی ثبت‌ها شود (درس ران‌های ناموفق).
+    try:
+        process_submissions()
+    except Exception as e:
+        print(f"⚠ خطا در بررسی ثبت‌های در انتظار (نبض ادامه می‌دهد): {e}", flush=True)
 
-    for ch in channels:
-        name = ch.get("name")
-        username = extract_username(ch.get("link", ""))
+    try:
+        channels = get_channels()
+        print(f"تعداد کانال‌ها برای بررسی نبض: {len(channels)}", flush=True)
+        updated = 0
 
-        # گروه ایتا: گروه‌ها فقط لینک جوین دارند و شناسهٔ عددی اختصاصی
-        # (مثل 44434462) کلید صفحهٔ شناسه و لینک‌های پست‌شان است — درس کاربر.
-        # اولویت: شناسهٔ عددی از دیتابیس (یا og:url صفحهٔ پیوستن) → صفحهٔ شناسه
-        # برای زمان پست و لوگوی واقعی؛ صفحهٔ پیوستن برای اعضا و لوگو/بیوی جایگزین.
-        jhash = extract_joinchat_hash(ch.get("link", ""))
-        gid = (str(ch.get("eitaa_gid") or "").strip() or None)
-        if jhash or gid:
-            label = f"gid/{gid}" if gid else f"joinchat/{jhash[:8]}…"
-            print(f"🔍 بررسی نبض گروه: {name} ({label})", flush=True)
-            try:
-                payload = {}
-                # ۱) صفحهٔ شناسهٔ عددی (اگر gid داریم): زمان پست و لوگوی واقعی
-                if gid:
-                    gj2 = None
-                    try:
-                        gj2 = fetch_page_html(gid)
-                    except Exception as e:
-                        print(f"   ⚠ خطا در خواندن صفحهٔ شناسهٔ گروه: {e}", flush=True)
-                    if gj2:
-                        last_post = extract_last_post_time(gj2)
-                        if last_post:
-                            payload["last_post_at"] = last_post
-                            print(f"   ✓ آخرین پست: {last_post}", flush=True)
+        for ch in channels:
+            name = ch.get("name")
+            username = extract_username(ch.get("link", ""))
+
+            # گروه ایتا: گروه‌ها فقط لینک جوین دارند و شناسهٔ عددی اختصاصی
+            # (مثل 44434462) کلید صفحهٔ شناسه و لینک‌های پست‌شان است — درس کاربر.
+            # اولویت: شناسهٔ عددی از دیتابیس (یا og:url صفحهٔ پیوستن) → صفحهٔ شناسه
+            # برای زمان پست و لوگوی واقعی؛ صفحهٔ پیوستن برای اعضا و لوگو/بیوی جایگزین.
+            jhash = extract_joinchat_hash(ch.get("link", ""))
+            gid = (str(ch.get("eitaa_gid") or "").strip() or None)
+            if jhash or gid:
+                label = f"gid/{gid}" if gid else f"joinchat/{jhash[:8]}…"
+                print(f"🔍 بررسی نبض گروه: {name} ({label})", flush=True)
+                try:
+                    payload = {}
+                    # ۱) صفحهٔ شناسهٔ عددی (اگر gid داریم): زمان پست و لوگوی واقعی
+                    if gid:
+                        gj2 = None
+                        try:
+                            gj2 = fetch_page_html(gid)
+                        except Exception as e:
+                            print(f"   ⚠ خطا در خواندن صفحهٔ شناسهٔ گروه: {e}", flush=True)
+                        if gj2:
+                            last_post = extract_last_post_time(gj2)
+                            if last_post:
+                                payload["last_post_at"] = last_post
+                                print(f"   ✓ آخرین پست: {last_post}", flush=True)
+                            else:
+                                print("   · زمان پست در صفحهٔ شناسه نبود", flush=True)
+                            og_av = og_meta(gj2, "og:image")
+                            if og_av and not is_default_avatar(og_av):
+                                payload["avatar_url"] = normalize_url(og_av)
+                                print("   ✓ لوگو: از og:image صفحهٔ شناسه ثبت شد", flush=True)
+                            else:
+                                print("   · لوگو: در صفحهٔ شناسه نبود", flush=True)
+                            og_desc = og_meta(gj2, "og:description")
+                            if og_desc:
+                                print(f"   · og:description صفحهٔ شناسه: {og_desc[:60]}…", flush=True)
                         else:
-                            print("   · زمان پست در صفحهٔ شناسه نبود", flush=True)
-                        og_av = og_meta(gj2, "og:image")
-                        if og_av and not is_default_avatar(og_av):
-                            payload["avatar_url"] = normalize_url(og_av)
-                            print("   ✓ لوگو: از og:image صفحهٔ شناسه ثبت شد", flush=True)
-                        else:
-                            print("   · لوگو: در صفحهٔ شناسه نبود", flush=True)
-                        og_desc = og_meta(gj2, "og:description")
-                        if og_desc:
-                            print(f"   · og:description صفحهٔ شناسه: {og_desc[:60]}…", flush=True)
+                            print("   ✗ صفحهٔ شناسه خوانده نشد", flush=True)
+                    # ۲) صفحهٔ پیوستن: اعضا (منبع پایا) و لوگو/بیوی جایگزین
+                    if jhash:
+                        gj = fetch_page_html(f"joinchat/{jhash}")
+                        members = members_from_html(gj) if gj else None
+                        if members:
+                            payload["member_count"] = members
+                            # روند اعضا برای چیپ نبض گروه‌ها
+                            if ch.get("member_count") is not None and int(ch["member_count"]) != int(members):
+                                payload["member_count_prev"] = int(ch["member_count"])
+                            print(f"   ✓ اعضا: {members}", flush=True)
+                        if not payload.get("avatar_url"):
+                            avatar = avatar_from_html(gj) if gj else None
+                            # لوگوی پیش‌فرض ایتا (e_logo.png) لوگوی گروه نیست — درس کاربر
+                            if avatar and is_default_avatar(avatar):
+                                avatar = None
+                            if avatar:
+                                payload["avatar_url"] = avatar
+                                print("   ✓ لوگو: از صفحهٔ پیوستن ثبت شد", flush=True)
+                        if not payload.get("description"):
+                            bio = description_from_html(gj) if gj else None
+                            if bio:
+                                payload["description"] = bio
+                                print("   ✓ بیو: از صفحهٔ پیوستن ثبت شد", flush=True)
+                        # اگر gid از دیتابیس نیامده باشد، شاید og:url صفحهٔ پیوستن بدهد
+                        if not gid:
+                            gid = extract_gid_probe(gj)
+                            if gid:
+                                print(f"   · شناسهٔ عددی از og:url صفحهٔ پیوستن: {gid}", flush=True)
+                    if payload:
+                        patch_channel(ch["id"], payload)
+                        updated += 1
+                        print("   ✅ به‌روزرسانی شد", flush=True)
                     else:
-                        print("   ✗ صفحهٔ شناسه خوانده نشد", flush=True)
-                # ۲) صفحهٔ پیوستن: اعضا (منبع پایا) و لوگو/بیوی جایگزین
-                if jhash:
-                    gj = fetch_page_html(f"joinchat/{jhash}")
-                    members = members_from_html(gj) if gj else None
-                    if members:
-                        payload["member_count"] = members
-                        # روند اعضا برای چیپ نبض گروه‌ها
-                        if ch.get("member_count") is not None and int(ch["member_count"]) != int(members):
-                            payload["member_count_prev"] = int(ch["member_count"])
-                        print(f"   ✓ اعضا: {members}", flush=True)
-                    if not payload.get("avatar_url"):
-                        avatar = avatar_from_html(gj) if gj else None
-                        # لوگوی پیش‌فرض ایتا (e_logo.png) لوگوی گروه نیست — درس کاربر
-                        if avatar and is_default_avatar(avatar):
-                            avatar = None
-                        if avatar:
-                            payload["avatar_url"] = avatar
-                            print("   ✓ لوگو: از صفحهٔ پیوستن ثبت شد", flush=True)
-                    if not payload.get("description"):
-                        bio = description_from_html(gj) if gj else None
-                        if bio:
-                            payload["description"] = bio
-                            print("   ✓ بیو: از صفحهٔ پیوستن ثبت شد", flush=True)
-                    # اگر gid از دیتابیس نیامده باشد، شاید og:url صفحهٔ پیوستن بدهد
-                    if not gid:
-                        gid = extract_gid_probe(gj)
-                        if gid:
-                            print(f"   · شناسهٔ عددی از og:url صفحهٔ پیوستن: {gid}", flush=True)
-                if payload:
-                    patch_channel(ch["id"], payload)
-                    updated += 1
-                    print("   ✅ به‌روزرسانی شد", flush=True)
-                else:
-                    print("   ℹ هیچ دادهٔ تازه‌ای پیدا نشد؛ بدون تغییر.", flush=True)
-            except Exception as e:
-                print(f"   ⚠ خطا در نبض گروه: {e}", flush=True)
-            continue
+                        print("   ℹ هیچ دادهٔ تازه‌ای پیدا نشد؛ بدون تغییر.", flush=True)
+                except Exception as e:
+                    print(f"   ⚠ خطا در نبض گروه: {e}", flush=True)
+                continue
 
-        if not username:
-            print(f"⏭ کانال «{name}» نام کاربری معتبر ایتا ندارد؛ رد شد.", flush=True)
-            continue
+            if not username:
+                print(f"⏭ کانال «{name}» نام کاربری معتبر ایتا ندارد؛ رد شد.", flush=True)
+                continue
 
-        print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
+            print(f"🔍 بررسی نبض کانال: {name} (@{username})", flush=True)
 
-        # ۱) HTML صفحهٔ وب کانال: زمان آخرین پست، لوگو و fallback نام/بیو
-        page_html = ""
-        try:
-            page_html = fetch_page_html(username)
-        except Exception as e:
-            print(f"   ⚠ خطا در دریافت HTML وب برای {username}: {e}", flush=True)
-
-        # ۲) زمان آخرین پست از تگ time صفحهٔ وب
-        latest_time = None
-        if page_html:
+            # ۱) HTML صفحهٔ وب کانال: زمان آخرین پست، لوگو و fallback نام/بیو
+            page_html = ""
             try:
-                latest_time = extract_last_post_time(page_html)
+                page_html = fetch_page_html(username)
             except Exception as e:
-                print(f"   ⚠ خطا در استخراج زمان آخرین پست برای {username}: {e}", flush=True)
-        last_post_at = latest_time.isoformat() if latest_time else None
+                print(f"   ⚠ خطا در دریافت HTML وب برای {username}: {e}", flush=True)
 
-        # ۳) مشخصات کامل از get_info: اعضا، نام، بیوگرافی، تیک ایتا
-        member_count = to_int(ch.get("member_count")) or 0
-        info = None
-        info_name = None
-        info_desc = None
-        info_verified = None
-        for attempt in (1, 2):
+            # ۲) زمان آخرین پست از تگ time صفحهٔ وب
+            latest_time = None
+            if page_html:
+                try:
+                    latest_time = extract_last_post_time(page_html)
+                except Exception as e:
+                    print(f"   ⚠ خطا در استخراج زمان آخرین پست برای {username}: {e}", flush=True)
+            last_post_at = latest_time.isoformat() if latest_time else None
+
+            # ۳) مشخصات کامل از get_info: اعضا، نام، بیوگرافی، تیک ایتا
+            member_count = to_int(ch.get("member_count")) or 0
+            info = None
+            info_name = None
+            info_desc = None
+            info_verified = None
+            for attempt in (1, 2):
+                try:
+                    info = Eitaa.get_info(username)
+                    if isinstance(info, dict):
+                        print(
+                            f"   [دیباگ get_info] name={info.get('name')!r} | "
+                            f"users={info.get('users')!r} | is_verified={info.get('is_verified')!r}",
+                            flush=True,
+                        )
+                        users = to_int(info.get("users"))
+                        if users is not None:
+                            member_count = users
+                        info_name = clean_name(info.get("name") or "") or None
+                        raw_desc = " ".join((info.get("description") or "").split())
+                        info_desc = raw_desc or None
+                        if info_desc == GENERIC_DESC:
+                            info_desc = None
+                        info_verified = bool(info.get("is_verified"))
+                        break
+                    else:
+                        print(f"   ℹ get_info @{username} خروجی غیرمنتظره: {str(info)[:200]}", flush=True)
+                except Exception as e:
+                    print(f"   ⚠ خطا در get_info برای @{username} (تلاش {attempt}): {e}", flush=True)
+                if attempt == 1:
+                    time.sleep(3)
+
+            # fallback اعضا از HTML
+            if member_count == 0 and page_html:
+                fb_members = members_from_html(page_html)
+                if fb_members is not None:
+                    member_count = fb_members
+                    print(f"   ℹ اعضا از HTML صفحهٔ وب: {fb_members}", flush=True)
+
+            # fallback نام/بیو از HTML اگر get_info خالی بود
+            if page_html and (info_name is None or info_desc is None):
+                try:
+                    fb_name, fb_desc = extract_channel_meta(page_html)
+                    if info_name is None and fb_name:
+                        info_name = clean_name(fb_name)
+                    if info_desc is None and fb_desc and fb_desc != GENERIC_DESC:
+                        info_desc = fb_desc
+                except Exception as e:
+                    print(f"   ⚠ خطا در استخراج نام/بیوگرافی از HTML برای {username}: {e}", flush=True)
+
+            # ۴) لوگو: اول image_url از get_info، بعد HTML صفحهٔ وب
+            avatar_url = None
+            if isinstance(info, dict):
+                avatar_url = normalize_url(info.get("image_url"))
+            if not avatar_url and page_html:
+                try:
+                    avatar_url = extract_avatar_url(page_html)
+                except Exception as e:
+                    print(f"   ⚠ خطا در استخراج لوگو برای {username}: {e}", flush=True)
+
+            payload = {
+                "member_count": member_count,
+                "last_post_at": last_post_at,
+            }
+            # روند اعضا (برای چیپ نبض گروه‌ها): اگر شمار اعضا تغییر کرد، مقدار قبلی ثبت شود
+            if (
+                member_count is not None
+                and ch.get("member_count") is not None
+                and int(ch["member_count"]) != int(member_count)
+            ):
+                payload["member_count_prev"] = int(ch["member_count"])
+            if info_name:
+                payload["name"] = info_name
+            if info_desc:
+                payload["description"] = info_desc
+            if info_verified is not None:
+                payload["eitaa_verified"] = info_verified
+            if avatar_url:
+                payload["avatar_url"] = avatar_url
+
             try:
-                info = Eitaa.get_info(username)
-                if isinstance(info, dict):
-                    print(
-                        f"   [دیباگ get_info] name={info.get('name')!r} | "
-                        f"users={info.get('users')!r} | is_verified={info.get('is_verified')!r}",
-                        flush=True,
-                    )
-                    users = to_int(info.get("users"))
-                    if users is not None:
-                        member_count = users
-                    info_name = clean_name(info.get("name") or "") or None
-                    raw_desc = " ".join((info.get("description") or "").split())
-                    info_desc = raw_desc or None
-                    if info_desc == GENERIC_DESC:
-                        info_desc = None
-                    info_verified = bool(info.get("is_verified"))
-                    break
-                else:
-                    print(f"   ℹ get_info @{username} خروجی غیرمنتظره: {str(info)[:200]}", flush=True)
+                patch_channel(ch["id"], payload)
+                updated += 1
+                print(
+                    f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | "
+                    f"لوگو: {'ثبت شد' if avatar_url else 'خوانده نشد؛ avatar_char می‌ماند'} | "
+                    f"آخرین پست: {last_post_at}",
+                    flush=True,
+                )
             except Exception as e:
-                print(f"   ⚠ خطا در get_info برای @{username} (تلاش {attempt}): {e}", flush=True)
-            if attempt == 1:
-                time.sleep(3)
+                print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
 
-        # fallback اعضا از HTML
-        if member_count == 0 and page_html:
-            fb_members = members_from_html(page_html)
-            if fb_members is not None:
-                member_count = fb_members
-                print(f"   ℹ اعضا از HTML صفحهٔ وب: {fb_members}", flush=True)
+            # مکث بین کانال‌ها برای فشار نیامدن به ایتا (الگوی پروژهٔ اصلی)
+            time.sleep(2.5)
 
-        # fallback نام/بیو از HTML اگر get_info خالی بود
-        if page_html and (info_name is None or info_desc is None):
-            try:
-                fb_name, fb_desc = extract_channel_meta(page_html)
-                if info_name is None and fb_name:
-                    info_name = clean_name(fb_name)
-                if info_desc is None and fb_desc and fb_desc != GENERIC_DESC:
-                    info_desc = fb_desc
-            except Exception as e:
-                print(f"   ⚠ خطا در استخراج نام/بیوگرافی از HTML برای {username}: {e}", flush=True)
-
-        # ۴) لوگو: اول image_url از get_info، بعد HTML صفحهٔ وب
-        avatar_url = None
-        if isinstance(info, dict):
-            avatar_url = normalize_url(info.get("image_url"))
-        if not avatar_url and page_html:
-            try:
-                avatar_url = extract_avatar_url(page_html)
-            except Exception as e:
-                print(f"   ⚠ خطا در استخراج لوگو برای {username}: {e}", flush=True)
-
-        payload = {
-            "member_count": member_count,
-            "last_post_at": last_post_at,
-        }
-        # روند اعضا (برای چیپ نبض گروه‌ها): اگر شمار اعضا تغییر کرد، مقدار قبلی ثبت شود
-        if (
-            member_count is not None
-            and ch.get("member_count") is not None
-            and int(ch["member_count"]) != int(member_count)
-        ):
-            payload["member_count_prev"] = int(ch["member_count"])
-        if info_name:
-            payload["name"] = info_name
-        if info_desc:
-            payload["description"] = info_desc
-        if info_verified is not None:
-            payload["eitaa_verified"] = info_verified
-        if avatar_url:
-            payload["avatar_url"] = avatar_url
-
-        try:
-            patch_channel(ch["id"], payload)
-            updated += 1
-            print(
-                f"   ✅ به‌روزرسانی شد | اعضا: {member_count} | "
-                f"لوگو: {'ثبت شد' if avatar_url else 'خوانده نشد؛ avatar_char می‌ماند'} | "
-                f"آخرین پست: {last_post_at}",
-                flush=True,
-            )
-        except Exception as e:
-            print(f"   ❌ خطا در ثبت در آریانت برای {username}: {e}", flush=True)
-
-        # مکث بین کانال‌ها برای فشار نیامدن به ایتا (الگوی پروژهٔ اصلی)
-        time.sleep(2.5)
-
-    print(f"پایان نبض: {updated} کانال به‌روزرسانی شد.", flush=True)
-
-    # تأیید خودکار ثبت‌های در انتظار با کد مالکیت (الگوی ویترینم)
-    process_submissions()
+        print(f"پایان نبض: {updated} کانال به‌روزرسانی شد.", flush=True)
+    except Exception as e:
+        print(f"⚠ خطا در به‌روزرسانی کانال‌ها (نبض ادامه می‌دهد): {e}", flush=True)
 
 
 if __name__ == "__main__":
