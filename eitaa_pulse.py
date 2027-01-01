@@ -219,6 +219,13 @@ def process_submissions():
         ).json()
     except Exception as e:
         print(f"⚠ خواندن ثبت‌های در انتظار ناموفق: {e}", flush=True)
+        # ضربان خطا: تا از پایگاه‌داده معلوم شود ران اجرا شد ولی شبکه بسته بود
+        try:
+            request_with_retry("POST", f"{ARIANET_URL}/rpc/pulse_heartbeat",
+                json={"p_note": {"error": str(e)[:300],
+                                 "at": datetime.now(timezone.utc).isoformat()}})
+        except Exception as e2:
+            print(f"⚠ ضربان خطا هم ناموفق: {e2}", flush=True)
         return
     if not subs:
         print("ثبت در انتظاری با کد تأیید نیست", flush=True)
