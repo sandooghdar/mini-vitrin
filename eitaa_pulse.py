@@ -267,6 +267,11 @@ def process_submissions():
             if eff_ad:
                 ad_words = " ".join(strip_md(eff_ad).strip().lower().split()).split()
                 diag["ad"] = bool(ad_words) and _words_in_order(ad_words, t)
+            # بافت پست دور کد: تا معلوم شود کاربر دقیقاً چه متنی را پست کرده
+            if code:
+                i = t.find(f"کد تأیید: {str(code).strip().lower()}")
+                if i >= 0:
+                    diag["ctx"] = t[max(0, i - 80): i + 180]
         results.append({
             "id": sb["id"], "user": username or (f"joinchat:{jhash}" if jhash else None),
             "fetched": fetched, "matched": matched,
