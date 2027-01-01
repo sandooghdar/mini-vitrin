@@ -1693,6 +1693,7 @@
             <div class="admin-act-row">
               <button class="admin-act ok" data-subact="approve" data-subid="${r.id}" type="button">تأیید</button>
               <button class="admin-act no" data-subact="reject" data-subid="${r.id}" type="button">رد</button>
+              <button class="admin-act no" data-subact="delete" data-subid="${r.id}" type="button">حذف</button>
             </div>
           </div>`).join('')
       : '<div class="empty">ثبت در انتظاری نیست؛ همه‌چیز بررسی شده است</div>';
@@ -1701,16 +1702,27 @@
     const b = e.target.closest('[data-subact]');
     if (!b) return;
     const sid = Number(b.dataset.subid);
-    const approve = b.dataset.subact === 'approve';
-    if (approve && b.dataset.confirm !== '1') {
+    const act = b.dataset.subact;
+    const approve = act === 'approve';
+    const isDelete = act === 'delete';
+    if ((approve || isDelete) && b.dataset.confirm !== '1') {
       b.dataset.confirm = '1';
       b.textContent = 'مطمئنی؟';
-      setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = 'تأیید'; } }, 4000);
+      setTimeout(() => { if (b.isConnected && b.dataset.confirm === '1') { b.dataset.confirm = ''; b.textContent = approve ? 'تأیید' : 'حذف'; } }, 4000);
       return;
     }
     b.disabled = true;
     const s = window.VMiniAuth && window.VMiniAuth.current();
     try {
+      if (isDelete) {
+        const r = await restPost('rpc/admin_delete_submission', { p_sub_id: sid, p_token: s.token });
+        if (r === true) {
+          adminPendingCache = (adminPendingCache || []).filter((x) => x.id !== sid);
+          toast('ثبت حذف شد');
+          renderAdminPending();
+        } else { toast('دسترسی نداری'); b.disabled = false; }
+        return;
+      }
       const r = await restPost('rpc/admin_review_submission', { p_sub_id: sid, p_approve: approve, p_token: s.token });
       if (r === 'duplicate') {
         adminPendingCache = (adminPendingCache || []).filter((x) => x.id !== sid);
@@ -2793,25 +2805,25 @@
     const city = (typeof placeState !== 'undefined' && placeState.city) ? placeState.city : null;
     const contact = $('#regContact') ? $('#regContact').value.trim() : null;
     if (name.length < 2) { toast('نام را کامل وارد کن'); return; }
-    // لینک ایتا: با یا بدون پروتکل و www، eitaa.com یا eitaa.me — کانال و گروه هم مجاز است
-    const m = link.match(/^(https?:\/\/)?(www\.)?(eitaa\.com|eitaa\.me)\/\S+/i);
-    if (!m) {
-      toast('فعلاً فقط لینک ایتا پذیرفته می‌شود (eitaa.com یا eitaa.me)');
-      return;
-    }
-    const linkNorm = 'https://' + link.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
-    // لینک چندبخشی (مثل eitaa.com/vitrino_app/bibi_moon): آخرین بخشِ نام‌مانند
-    // به‌عنوان کانال ذخیره می‌شود تا با همان صفحه‌ای که نبض بررسی می‌کند یکی باشد؛
-    // لینک پست (کانال/عدد) و joinchat دست نمی‌خورند.
+    // لینک ایتا: فقط لینک استاندارد کانال/گروه (eitaa.com/username) یا لینک دعوت
+    // (joinchat/…) پذیرفته می‌شود؛ لینک پست و مسیرهای چندبخشی (مثل vitrino_app/…)
+    // با پیام روشن رد می‌شوند تا نبض روی صفحهٔ درستِ کانال بررسی کند.
+    let linkNorm;
     {
-      const path = linkNorm.replace(/^https:\/\/(eitaa\.com|eitaa\.me)\//i, '');
-      if (!/joinchat\//i.test(path)) {
-        const parts = path.split('/').filter(Boolean);
-        if (parts.length > 1) {
-          const last = parts[parts.length - 1];
-          const pick = /^[A-Za-z][A-Za-z0-9_]{3,}$/.test(last) ? last : parts[0];
-          linkNorm = 'https://eitaa.com/' + pick;
-        }
+      const raw = link.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
+      const m = raw.match(/^(eitaa\.com|eitaa\.me)\/(.+)$/i);
+      if (!m) {
+        toast('فعلاً فقط لینک ایتا پذیرفته می‌شود (eitaa.com یا eitaa.me)');
+        return;
+      }
+      const path = m[2];
+      if (/^joinchat\/\S+$/i.test(path)) {
+        linkNorm = 'https://eitaa.com/' + path;
+      } else if (/^[A-Za-z][A-Za-z0-9_]{3,}$/.test(path)) {
+        linkNorm = 'https://eitaa.com/' + path;
+      } else {
+        toast('لینک استاندارد کانال را وارد کنید، مثل eitaa.com/username؛ لینک پست یا مسیر چندبخشی (مثل vitrino_app/…) پذیرفته نمی‌شود');
+        return;
       }
     }
     // تأیید مالکیت برای هر لینک فقط یک‌بار: اگر این لینک قبلاً (برای کانال یا

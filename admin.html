@@ -171,7 +171,7 @@
   const kindLabel = { channel:'کانال', group:'گروه', business:'کسب‌وکار', product:'محصول' };
   const catLabel = (k) => (CFG.CATEGORIES[k] || {}).label || k;
   // هیچ واژهٔ انگلیسی در پنل نباید دیده شود — وضعیت‌ها همیشه فارسی
-  const statusLabel = { pending:'در انتظار تأیید', approved:'تأییدشده', rejected:'ردشده', closed:'بسته', open:'باز', hidden:'مخفی' };
+  const statusLabel = { pending:'در انتظار تأیید', approved:'تأییدشده', rejected:'ردشده', deleted:'حذف‌شده', closed:'بسته', open:'باز', hidden:'مخفی' };
   const statusFa = (s) => statusLabel[s] || s;
 
   // ── انتخاب گروهی (صرفه‌جویی اینوکیشن): چند ردیف، یک فراخوانی ──
