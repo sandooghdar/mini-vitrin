@@ -249,9 +249,14 @@ def process_submissions():
         except Exception as e:
             print(f"   ⚠ واکشی صفحه برای ثبت {sb['id']} ناموفق: {e}", flush=True)
         matched = bool(page_html and check_ownership_code(page_html, code, sb.get("name"), eff_ad))
+        # تشخیص: عنوان و گوشه‌ای از متن صفحهٔ واکشی‌شده در ضربان ثبت می‌شود
+        m_title = re.search(r"<title[^>]*>(.*?)</title>", page_html or "", re.S | re.I)
+        page_title = strip_tags(m_title.group(1)).strip()[:120] if m_title else None
+        page_snip = norm_page_text(page_html)[:200] if page_html else None
         results.append({
             "id": sb["id"], "user": username or (f"joinchat:{jhash}" if jhash else None),
             "fetched": fetched, "matched": matched,
+            "title": page_title, "snip": page_snip,
         })
         if matched:
             try:
